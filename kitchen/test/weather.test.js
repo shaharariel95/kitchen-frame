@@ -210,4 +210,78 @@ describe('weather view', () => {
     expect(el.textContent).toContain('עודכן לפני 2 שע׳');
     w.stop();
   });
+
+  const good = () => resp(200, { ...fixture, stale: false });
+  const sequence = (...responses) => {
+    let n = 0;
+    return vi.fn(async () => responses[Math.min(n++, responses.length - 1)]());
+  };
+
+  it('malformed payload shows placeholders and retries at 15 s', async () => {
+    vi.useFakeTimers();
+    for (const bad of [
+      { fetchedAt: 1, stale: false, forecast: { hourly: {} } },
+      { fetchedAt: 1, stale: false, forecast: { hourly: { ...fixture.forecast.hourly, time: ['nonsense'] } } },
+      { fetchedAt: 1, stale: false, forecast: { hourly: { ...fixture.forecast.hourly, temperature_2m: [1] } } },
+    ]) {
+      const [el, sticky] = setup();
+      const fetch = vi.fn(async () => resp(200, bad));
+      const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(el.querySelectorAll('.magnet')).toHaveLength(8);
+      expect(el.textContent).toContain('—');
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      w.stop();
+    }
+  });
+
+  it('a render error does not stop the refresh chain', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    let broken = false;
+    const fetch = vi.fn(async () => good());
+    const now = () => { if (broken) throw new Error('boom'); return at(2, 14, 10); };
+    const w = startWeather(el, sticky, { fetch, now }); // initial render ok
+    broken = true; // every render during the first fetch throws
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    broken = false;
+    await vi.advanceTimersByTimeAsync(15000); // chain survived: retry after 15 s
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('.magnet svg')).not.toBeNull();
+    w.stop();
+  });
+
+  it('failure after a success keeps the last good magnets and shows the age', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const t0 = at(2, 14, 10).getTime();
+    let nowMs = t0;
+    const fetch = sequence(() => resp(200, { ...fixture, stale: false, fetchedAt: t0 }), () => resp(503, {}));
+    const w = startWeather(el, sticky, { fetch, now: () => new Date(nowMs) });
+    await vi.advanceTimersByTimeAsync(0);
+    nowMs = t0 + 600000;
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('.magnet svg')).not.toBeNull();
+    expect(el.textContent).toContain('עודכן לפני 10 דק׳');
+    w.stop();
+  });
+
+  it('success after failures resets to the 10-minute cadence', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const fetch = sequence(() => resp(503, {}), () => resp(503, {}), good);
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(599999);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    w.stop();
+  });
 });

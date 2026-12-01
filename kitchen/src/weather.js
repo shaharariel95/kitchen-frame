@@ -8,12 +8,20 @@ export function parseLocal(s) {
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
 }
 
+const TIME_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+const ARRAYS = ['time', 'temperature_2m', 'precipitation_probability', 'weather_code', 'is_day'];
+
+function validHourly(h) {
+  if (!h || !ARRAYS.every((k) => Array.isArray(h[k]) && h[k].length === h.time?.length)) return false;
+  return h.time.every((t) => typeof t === 'string' && TIME_RE.test(t));
+}
+
 export async function fetchWeather({ fetch, lat, lon }) {
   try {
     const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
     if (!res.ok) return null;
     const body = await res.json();
-    if (!body || !body.forecast || !body.forecast.hourly) return null;
+    if (!body || !validHourly(body.forecast && body.forecast.hourly)) return null;
     return body;
   } catch {
     return null;

@@ -53,20 +53,34 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   }
 
   async function tick() {
-    const data = await fetchWeather({ fetch, lat: LOCATION.lat, lon: LOCATION.lon });
-    if (stopped) return;
-    let delay;
-    if (data) {
-      failures = 0;
-      last = data;
-      render(data.stale === true);
-      delay = REFRESH_MS;
-    } else {
-      failures += 1;
-      render(true);
-      delay = Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS);
+    let delay = RETRY_FIRST_MS;
+    try {
+      const data = await fetchWeather({ fetch, lat: LOCATION.lat, lon: LOCATION.lon });
+      if (stopped) return;
+      const prev = last;
+      let ok = false;
+      if (data) {
+        last = data;
+        try {
+          render(data.stale === true);
+          ok = true;
+        } catch {
+          last = prev; // unusable payload: keep what we had
+        }
+      }
+      if (ok) {
+        failures = 0;
+        delay = REFRESH_MS;
+      } else {
+        failures += 1;
+        delay = Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS);
+        render(true);
+      }
+    } catch {
+      // fall through: the next attempt must still be scheduled
+    } finally {
+      if (!stopped) timer = setTimeout(tick, delay);
     }
-    timer = setTimeout(tick, delay);
   }
 
   render(false);
