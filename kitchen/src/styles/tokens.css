@@ -1,0 +1,26 @@
+:root {
+  --ink: #1F2A44;
+  --enamel-hi: #F4FBF8;
+  --enamel-mid: #D7ECE4;
+  --enamel-lo: #C6E2D8;
+  --paper: #fff;
+  --rule: #BFD9F2;
+  --red: #E0475B;
+  --pin-blue: #2E7DD7;
+  --sun: #FFCF4A;
+  --sticky: #FFF07A;
+  --tape: rgba(255, 180, 190, .75);
+  --magnet-shadow: 0 3px 0 rgba(31, 42, 68, .25);
+  --paper-shadow: 0 8px 18px rgba(31, 42, 68, .22);
+
+  --font-ui: 'Fredoka', sans-serif;
+  --font-hand: 'Playpen Sans Hebrew', 'Fredoka', sans-serif;
+
+  --fs-clock: 144px;
+  --fs-date: 30px;
+  --fs-temp: 28px;
+  --fs-recipe-title: 38px;
+  --fs-recipe-item: 26px;
+  --fs-button: 28px;
+  --tap: 56px;
+}

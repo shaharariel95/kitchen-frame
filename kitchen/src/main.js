@@ -1,0 +1,39 @@
+import '@fontsource/fredoka/latin-400.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
+import '@fontsource/fredoka/hebrew-400.css';
+import '@fontsource/fredoka/hebrew-600.css';
+import '@fontsource/fredoka/hebrew-700.css';
+import '@fontsource/playpen-sans-hebrew/latin-400.css';
+import '@fontsource/playpen-sans-hebrew/latin-600.css';
+import '@fontsource/playpen-sans-hebrew/hebrew-400.css';
+import '@fontsource/playpen-sans-hebrew/hebrew-600.css';
+import './styles/tokens.css';
+import './styles/fridge.css';
+import { formatClock, formatHebrewDate } from './time.js';
+
+const GEAR_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="12" cy="12" r="3.2"/>' +
+  '<path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>';
+
+// Placeholder content for the static skeleton; later tasks fill these regions.
+const PLACEHOLDER_HOURS = [['עכשיו', 17], ['01:00', 16], ['02:00', 16], ['03:00', 15], ['04:00', 15]];
+
+export function mount(root, now = new Date()) {
+  const magnets = PLACEHOLDER_HOURS.map(([label, t], i) =>
+    `<div class="magnet${i === 0 ? ' now' : ''}"><span>${label}</span><b>${t}\u00b0</b></div>`).join('');
+
+  root.innerHTML =
+    '<div class="handle"></div>' +
+    `<div id="clock">${formatClock(now)}<span class="date">${formatHebrewDate(now)}</span></div>` +
+    `<div id="weather">${magnets}</div>` +
+    '<div id="sticky" hidden></div>' +
+    '<div id="recipe"><div class="tape"></div><h2>המתכון של היום</h2>' +
+    '<ul><li>בקרוב</li></ul><button class="go" type="button">בואו נכין</button></div>' +
+    '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
+    `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
+    '<div id="overlay" hidden></div>';
+}
+
+mount(document.getElementById('app'));

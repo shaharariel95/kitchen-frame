@@ -1,0 +1,206 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1280px;
+  height: 800px;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: radial-gradient(120% 90% at 80% 0%, var(--enamel-hi) 0%, var(--enamel-mid) 55%, var(--enamel-lo) 100%);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app {
+  position: relative;
+  width: 1280px;
+  height: 800px;
+}
+
+/* fridge handle on the far left edge */
+.handle {
+  position: absolute;
+  left: 18px;
+  top: 150px;
+  width: 14px;
+  height: 330px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #9FB8AE, #E8F3EF, #9FB8AE);
+}
+
+/* ---------- top row: clock, date, weather magnets (right = RTL start) ---------- */
+#clock {
+  position: absolute;
+  right: 48px;
+  top: 14px;
+  font-size: var(--fs-clock);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 2px;
+}
+#clock .date {
+  display: block;
+  font-size: var(--fs-date);
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 6px;
+  margin-right: 6px;
+}
+
+#weather {
+  position: absolute;
+  right: 48px;
+  top: 214px;
+  display: flex;
+  gap: 14px;
+}
+.magnet {
+  width: 92px;
+  height: 118px;
+  border-radius: 46px;
+  background: var(--paper);
+  box-shadow: var(--magnet-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 22px;
+}
+.magnet b { font-size: var(--fs-temp); font-weight: 700; }
+.magnet.now { background: var(--sun); }
+
+/* ---------- sticky note (rain alert) ---------- */
+#sticky {
+  position: absolute;
+  right: 60px;
+  top: 358px;
+  width: 340px;
+  padding: 18px 22px;
+  background: var(--sticky);
+  transform: rotate(-3deg);
+  font-family: var(--font-hand);
+  font-size: 26px;
+  line-height: 1.4;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .18);
+}
+#sticky[hidden] { display: none; }
+
+/* ---------- recipe: taped, lined index card ---------- */
+#recipe {
+  position: absolute;
+  right: 48px;
+  top: 480px;
+  width: 560px;
+  height: 290px;
+  padding: 16px 28px;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 45px, var(--rule) 45px, var(--rule) 46px);
+  transform: rotate(1deg);
+  box-shadow: var(--paper-shadow);
+  font-family: var(--font-hand);
+}
+#recipe .tape {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  margin-left: -60px;
+  width: 120px;
+  height: 32px;
+  background: var(--tape);
+  transform: rotate(-4deg);
+}
+#recipe h2 {
+  font-size: var(--fs-recipe-title);
+  line-height: 46px;
+  color: var(--red);
+  font-weight: 600;
+}
+#recipe li {
+  list-style: none;
+  font-size: var(--fs-recipe-item);
+  line-height: 46px;
+}
+#recipe .go {
+  position: absolute;
+  bottom: 16px;
+  left: 24px;
+  min-height: var(--tap);
+  padding: 0 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--paper);
+  font-family: var(--font-ui);
+  font-size: var(--fs-button);
+  font-weight: 600;
+  box-shadow: var(--magnet-shadow);
+}
+#recipe .go:active { transform: translateY(2px); box-shadow: none; }
+
+/* ---------- polaroid (left = RTL end) ---------- */
+#photo {
+  position: absolute;
+  left: 96px;
+  top: 60px;
+  width: 560px;
+  height: 690px;
+  padding: 26px 26px 96px;
+  background: var(--paper);
+  transform: rotate(-1.5deg);
+  box-shadow: var(--paper-shadow);
+}
+#photo .frame {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #8EC5E8, #F6B7A8);
+}
+#photo .pin {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  margin-left: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pin-blue);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3);
+}
+#photo .caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  text-align: center;
+  font-family: var(--font-hand);
+  font-size: 30px;
+}
+
+/* ---------- gear magnet and overlay ---------- */
+#gear {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--magnet-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#gear:active { transform: translateY(2px); box-shadow: none; }
+#gear svg { width: 30px; height: 30px; }
+
+#overlay { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; }
+#overlay[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
