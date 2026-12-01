@@ -41,14 +41,30 @@ describe('recipe view', () => {
     return { el, overlay, ticks, storage };
   }
 
-  it('tap toggles a tick, swipe on a row does not', () => {
+  it('tap toggles a tick', () => {
     const { el, ticks } = setup();
     const row = el.querySelector('li');
     fire(row, 'pointerdown', 300, 400); fire(row, 'pointerup', 301, 400); row.click();
     expect(ticks.isTicked(recipes[0].id, 0)).toBe(true);
-    const row2 = el.querySelectorAll('li')[1];
-    fire(row2, 'pointerdown', 400, 450); fire(row2, 'pointerup', 250, 452); row2.click();
+  });
+
+  it('a short drag that starts on a row (not a swipe) is not a tap', () => {
+    const { el, ticks } = setup();
+    const row = el.querySelectorAll('li')[1];
+    fire(row, 'pointerdown', 400, 450); fire(row, 'pointerup', 440, 452);
+    expect(row.isConnected).toBe(true); // 40px is not a swipe: the row is still the live one
+    row.click();
     expect(ticks.isTicked(recipes[0].id, 1)).toBe(false);
+  });
+
+  it('a full swipe that starts on a row does not tick the row under the trailing click', () => {
+    const { el, ticks } = setup();
+    const row = el.querySelectorAll('li')[1];
+    fire(row, 'pointerdown', 400, 450); fire(row, 'pointerup', 250, 452);
+    expect(el.querySelector('h2').textContent).toBe(recipes[1].title);
+    el.querySelectorAll('li')[1].click(); // the click that follows the swipe lands on a live row
+    expect(ticks.isTicked(recipes[0].id, 1)).toBe(false);
+    expect(ticks.isTicked(recipes[1].id, 1)).toBe(false);
   });
 
   it('left swipe goes to next recipe and persists', () => {

@@ -142,11 +142,13 @@ body {
   line-height: 1.1;
   color: var(--red);
   font-weight: 600;
-  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  margin-left: 12px;
 }
 #recipe ul { list-style: none; }
 #recipe li {
-  height: 56px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
