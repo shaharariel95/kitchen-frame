@@ -5,6 +5,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import javax.net.ssl.X509TrustManager;
@@ -97,6 +99,7 @@ public class KitchenApiTests {
     check("unrelated chain rejected", rejected);
 
     weatherChecks();
+    photoChecks();
   }
 
   static class FakeFetcher implements WeatherService.Fetcher {
@@ -198,5 +201,99 @@ public class KitchenApiTests {
     File blocked = new File(dir, "nodir/sub/weather.cache");
     r = new WeatherService(new FakeFetcher(), blocked, clock).get(31.778, 35.234);
     check("weather unwritable cache still serves", r.status == 200 && r.json.contains("\"stale\":false"));
+  }
+
+  static File tempDir() throws IOException {
+    File d = File.createTempFile("homehq-photos", "");
+    if (!d.delete() || !d.mkdir()) throw new IOException("temp dir " + d);
+    return d;
+  }
+
+  static void deleteTree(File f) {
+    File[] kids = f.listFiles();
+    if (kids != null) for (File k : kids) deleteTree(k);
+    f.delete();
+  }
+
+  static File touch(File dir, String name, long mtime) throws IOException {
+    File f = new File(dir, name);
+    FileOutputStream o = new FileOutputStream(f);
+    o.write(name.getBytes("UTF-8"));
+    o.close();
+    f.setLastModified(mtime);
+    return f;
+  }
+
+  static void photoChecks() throws Exception {
+    File d = tempDir();
+    try {
+      touch(d, "a.JPG", 5000000);
+      touch(d, "b.png", 4000000);
+      touch(d, "c.webp", 3000000);
+      touch(d, "d.jpeg", 2000000);
+      touch(d, "e.txt", 6000000);
+      touch(d, ".nomedia", 6000000);
+      touch(d, ".hidden.jpg", 6000000);
+      new File(d, "sub.jpg").mkdir();
+      new File(d, "sub").mkdir();
+      PhotoStore.Scan s = new PhotoStore(d).scan();
+      List<String> names = new ArrayList<String>();
+      for (PhotoStore.Photo p : s.photos) names.add(p.file.getName());
+      check("photos filters images", names.size() == 4 && names.get(0).equals("a.JPG")
+          && names.get(1).equals("b.png") && names.get(2).equals("c.webp") && names.get(3).equals("d.jpeg")
+          && s.photos.get(0).mime.equals("image/jpeg") && s.photos.get(1).mime.equals("image/png")
+          && s.photos.get(2).mime.equals("image/webp") && s.photos.get(3).mime.equals("image/jpeg")
+          && s.reason == null && s.scannedAt > 0);
+    } finally {
+      deleteTree(d);
+    }
+
+    File gone = new File(System.getProperty("java.io.tmpdir"), "homehq-no-such-dir-" + System.nanoTime());
+    PhotoStore.Scan m = new PhotoStore(gone).scan();
+    check("photos missing dir", m.photos.isEmpty() && "missing".equals(m.reason));
+
+    d = tempDir();
+    try {
+      touch(d, "e.txt", 1000);
+      PhotoStore.Scan e = new PhotoStore(d).scan();
+      check("photos empty dir", e.photos.isEmpty() && "empty".equals(e.reason));
+    } finally {
+      deleteTree(d);
+    }
+
+    d = tempDir();
+    try {
+      touch(d, "a.jpg", 1000000);
+      PhotoStore store = new PhotoStore(d);
+      String id1 = store.scan().photos.get(0).id;
+      String id2 = new PhotoStore(d).scan().photos.get(0).id;
+      check("photos id stable and opaque", id1.equals(id2) && id1.matches("[0-9a-f]{16}")
+          && id1.indexOf('/') < 0 && id1.indexOf('.') < 0);
+      check("photos find unknown", store.find("../../etc/hosts") == null && store.find("0000000000000000") == null
+          && store.find(null) == null);
+      PhotoStore.Photo found = store.find(id1);
+      check("photos find known", found != null && found.file.getName().equals("a.jpg"));
+      new File(d, "a.jpg").delete();
+      check("photos deleted after scan", store.find(id1) == null);
+    } finally {
+      deleteTree(d);
+    }
+
+    d = tempDir();
+    try {
+      touch(d, "a.jpg", 1000000);
+      PhotoStore store = new PhotoStore(d);
+      store.scan();
+      touch(d, "b.jpg", 2000000);
+      PhotoStore.Scan s = store.scan();
+      check("photos new file picked up", s.photos.size() == 2 && s.photos.get(0).file.getName().equals("b.jpg"));
+      touch(d, "c.jpg", 3000000);
+      String cid = null;
+      PhotoStore.Photo c = new PhotoStore(d).scan().photos.get(0);
+      cid = c.id;
+      check("photos find rescans once", store.find(cid) != null);
+    } finally {
+      deleteTree(d);
+    }
   }
 }
