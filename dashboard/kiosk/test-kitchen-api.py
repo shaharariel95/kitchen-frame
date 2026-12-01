@@ -19,6 +19,7 @@ SOURCES = [
     PKG / "HttpsFetcher.java",
     PKG / "WeatherService.java",
     PKG / "PhotoStore.java",
+    PKG / "LocalApi.java",
 ]
 TESTS = KIOSK / "test/KitchenApiTests.java"
 

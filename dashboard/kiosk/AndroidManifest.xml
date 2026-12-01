@@ -9,6 +9,8 @@
   <!-- Only used by BootReceiver, which is disabled until turned on with adb (see its class comment). -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <!-- Kitchen photos in /sdcard/Pictures/HomeHQ; grant with adb (see kiosk README). -->
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 
   <application
       android:label="Home HQ"

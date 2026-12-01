@@ -83,6 +83,24 @@ can read them, and so can any page shown at that origin. Keep them on a server
 To change the page, rebuild and `adb install -r`. Without `KIOSK_SITE` the APK bundles nothing
 and the address answers 404.
 
+## Kitchen dashboard
+
+The kiosk opens `http://127.0.0.1:8765/` by default (the bundled page). It also answers a small
+local API for that page:
+
+- `GET /api/photos` lists `{id, mtime}` for the photos, newest first, plus `scanned` and a `reason`
+  (`null`, `missing`, `no-permission` or `empty`).
+- `GET /api/photo/<id>` returns one photo's bytes.
+- `GET /api/weather?lat=..&lon=..` returns the cached Open-Meteo forecast (refreshed every 30 minutes).
+
+Photos live in `/sdcard/Pictures/HomeHQ/` (`.jpg`, `.jpeg`, `.png`, `.webp`). Grant the storage
+permission once, then push photos:
+
+```sh
+adb shell pm grant com.wesbos.homehq android.permission.READ_EXTERNAL_STORAGE
+adb push my-photo.jpg /sdcard/Pictures/HomeHQ/
+```
+
 ## Start at boot
 
 To have the frame boot into the dashboard, make the kiosk its Home app. Installing the kiosk

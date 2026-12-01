@@ -18,6 +18,7 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -39,6 +40,9 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -46,6 +50,7 @@ import java.net.URL;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import javax.net.ssl.X509TrustManager;
 
 /**
  * Full-screen kiosk WebView for the Home HQ wall tablet.
@@ -72,7 +77,7 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
   static final String TAG = "HomeHQ";
-  static final String DEFAULT_URL = "https://home-dashboard.wesbos.workers.dev/";
+  static final String DEFAULT_URL = "http://127.0.0.1:8765/";
   static final String PREFS = "kiosk";
   static final String PREF_URL = "url";
   static final String PREF_MENU_BUTTON = "menu_button";
@@ -97,6 +102,7 @@ public class MainActivity extends Activity {
   static final long TIME_NUDGE_MS = 60 * 1000;
 
   private WebView web;
+  private LocalApi api;
   private Button menuButton;
   private Thread bootanimThread;
   private final Handler handler = new Handler(Looper.getMainLooper());
@@ -191,6 +197,7 @@ public class MainActivity extends Activity {
     applyBootanimFlag(getIntent());
     applyBootFlag(getIntent());
     keepNavigationEnabled();
+    api = buildApi();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
@@ -429,6 +436,58 @@ public class MainActivity extends Activity {
     web.loadUrl(url);
   }
 
+  /** Photos from /sdcard/Pictures/HomeHQ plus cached weather. Built once, before any request. */
+  private LocalApi buildApi() {
+    PhotoStore photos = new PhotoStore(new File(Environment.getExternalStorageDirectory(), "Pictures/HomeHQ"));
+    WeatherService.Fetcher fetcher;
+    try {
+      X509TrustManager trust = TrustRoots.withExtraRoot(TrustRoots.platformTrustManager(),
+          getResources().openRawResource(R.raw.isrg_root_x1));
+      fetcher = new HttpsFetcher(TrustRoots.socketFactory(trust));
+    } catch (Exception e) {
+      Log.e(TAG, "Weather disabled: could not build TLS trust", e);
+      fetcher = new WeatherService.Fetcher() {
+        @Override
+        public String get(String url) throws IOException {
+          throw new IOException("TLS unavailable");
+        }
+      };
+    }
+    WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), "weather.json"),
+        new WeatherService.Clock() {
+          @Override
+          public long nowMs() {
+            return System.currentTimeMillis();
+          }
+        });
+    return new LocalApi(photos, weather);
+  }
+
+  private WebResourceResponse apiResponse(Uri u, String path) {
+    Map<String, String> query = new HashMap<>();
+    for (String name : u.getQueryParameterNames()) query.put(name, u.getQueryParameter(name));
+    LocalApi.Response r = api.handle(path, query);
+    if (r == null) return null;
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Cache-Control", "no-store");
+    int status = r.status;
+    String mime = r.mime;
+    InputStream in;
+    if (r.file != null) {
+      try {
+        in = new FileInputStream(r.file);
+      } catch (IOException e) {
+        status = 404;
+        mime = "application/json";
+        in = new ByteArrayInputStream("{\"error\":\"not-found\"}".getBytes());
+      }
+    } else {
+      in = new ByteArrayInputStream(r.body);
+    }
+    String reason = status == 200 ? "OK" : status == 404 ? "Not Found" : status == 400 ? "Bad Request" : "Error";
+    return new WebResourceResponse(mime, "utf-8", status, reason, headers, in);
+  }
+
   private String savedUrl() {
     return getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_URL, DEFAULT_URL);
   }
@@ -443,6 +502,7 @@ public class MainActivity extends Activity {
         || u.getPort() != LOCAL_PORT) return null;
     String path = u.getPath();
     if (path == null || path.isEmpty()) path = "/";
+    if (path.startsWith("/api/")) return apiResponse(u, path);
     if (path.endsWith("/")) path += "index.html";
     Map<String, String> headers = new HashMap<>();
     headers.put("Cache-Control", "no-cache");

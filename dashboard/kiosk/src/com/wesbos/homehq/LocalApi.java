@@ -1,0 +1,92 @@
+package com.wesbos.homehq;
+
+import java.io.File;
+import java.io.UnsupportedEncodingException;
+import java.util.Map;
+
+/** Routes the kiosk's local /api/* requests (photos, weather). Pure Java, no android.* imports. */
+final class LocalApi {
+  static final class Response {
+    final int status;
+    final String mime;
+    final byte[] body;
+    final File file;
+
+    private Response(int status, String mime, byte[] body, File file) {
+      this.status = status;
+      this.mime = mime;
+      this.body = body;
+      this.file = file;
+    }
+  }
+
+  private static final String PHOTO_PREFIX = "/api/photo/";
+  private static final String NOT_FOUND = "{\"error\":\"not-found\"}";
+  private static final String BAD_REQUEST = "{\"error\":\"bad-request\"}";
+
+  private final PhotoStore photos;
+  private final WeatherService weather;
+
+  LocalApi(PhotoStore photos, WeatherService weather) {
+    this.photos = photos;
+    this.weather = weather;
+  }
+
+  /** Returns null when {@code path} is not under /api/, so the caller can serve it as an asset. */
+  Response handle(String path, Map<String, String> query) {
+    if (path == null || !path.startsWith("/api/")) return null;
+    if (path.equals("/api/photos")) return photoList();
+    if (path.startsWith(PHOTO_PREFIX)) return photo(path.substring(PHOTO_PREFIX.length()));
+    if (path.equals("/api/weather")) return weather(query);
+    return json(404, NOT_FOUND);
+  }
+
+  private Response photoList() {
+    PhotoStore.Scan scan = photos.scan();
+    StringBuilder b = new StringBuilder("{\"photos\":[");
+    boolean first = true;
+    for (PhotoStore.Photo p : scan.photos) {
+      if (!first) b.append(',');
+      first = false;
+      b.append("{\"id\":").append(Json.str(p.id)).append(",\"mtime\":").append(p.mtime).append('}');
+    }
+    b.append("],\"scanned\":").append(scan.scannedAt).append(",\"reason\":")
+        .append(scan.reason == null ? "null" : Json.str(scan.reason)).append('}');
+    return json(200, b.toString());
+  }
+
+  private Response photo(String id) {
+    // Reject garbage before find(), which rescans the folder for an unknown id.
+    if (!id.matches("[0-9a-f]{16}")) return json(404, NOT_FOUND);
+    PhotoStore.Photo p = photos.find(id);
+    if (p == null) return json(404, NOT_FOUND);
+    return new Response(200, p.mime, null, p.file);
+  }
+
+  private Response weather(Map<String, String> query) {
+    Double lat = number(query == null ? null : query.get("lat"), 90);
+    Double lon = number(query == null ? null : query.get("lon"), 180);
+    if (lat == null || lon == null) return json(400, BAD_REQUEST);
+    WeatherService.Result r = weather.get(lat.doubleValue(), lon.doubleValue());
+    return json(r.status, r.json);
+  }
+
+  private static Double number(String s, double limit) {
+    if (s == null) return null;
+    try {
+      double v = Double.parseDouble(s);
+      if (Double.isNaN(v) || Math.abs(v) > limit) return null;
+      return Double.valueOf(v);
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
+  private static Response json(int status, String text) {
+    try {
+      return new Response(status, "application/json", text.getBytes("UTF-8"), null);
+    } catch (UnsupportedEncodingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}

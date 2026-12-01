@@ -6,7 +6,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import javax.net.ssl.X509TrustManager;
@@ -100,6 +102,7 @@ public class KitchenApiTests {
 
     weatherChecks();
     photoChecks();
+    apiChecks();
   }
 
   static class FakeFetcher implements WeatherService.Fetcher {
@@ -294,6 +297,77 @@ public class KitchenApiTests {
       check("photos find rescans once", store.find(cid) != null);
     } finally {
       deleteTree(d);
+    }
+  }
+
+  static Map<String, String> q(String... kv) {
+    Map<String, String> m = new HashMap<String, String>();
+    for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+    return m;
+  }
+
+  static String text(LocalApi.Response r) throws Exception {
+    return new String(r.body, "UTF-8");
+  }
+
+  static void apiChecks() throws Exception {
+    File d = tempDir();
+    File cache = File.createTempFile("homehq-weather", ".json");
+    try {
+      touch(d, "a.jpg", 2000000);
+      touch(d, "b.png", 1000000);
+      PhotoStore store = new PhotoStore(d);
+      FakeFetcher fetcher = new FakeFetcher();
+      FakeClock clock = new FakeClock();
+      clock.now = 1000;
+      WeatherService weather = new WeatherService(fetcher, cache, clock);
+      LocalApi api = new LocalApi(store, weather);
+
+      check("api non-api path", api.handle("/index.html", q()) == null && api.handle("/apix", q()) == null
+          && api.handle("/", q()) == null);
+
+      LocalApi.Response r = api.handle("/api/photos", q());
+      String body = text(r);
+      check("api photos json", r.status == 200 && "application/json".equals(r.mime) && r.file == null
+          && body.startsWith("{\"photos\":[{\"id\":\"") && body.contains("\"mtime\":2000000")
+          && body.contains("\"mtime\":1000000") && body.split("\"id\":").length == 3
+          && body.contains("\"scanned\":") && body.endsWith("\"reason\":null}"));
+
+      PhotoStore.Photo first = store.scan().photos.get(0);
+      r = api.handle("/api/photo/" + first.id, q());
+      check("api photo bytes", r.status == 200 && r.file != null && r.body == null
+          && r.file.equals(first.file) && r.mime.equals("image/jpeg"));
+      check("api photo unknown", api.handle("/api/photo/0000000000000000", q()).status == 404);
+      check("api photo malformed id", api.handle("/api/photo/..%2Fetc", q()).status == 404
+          && api.handle("/api/photo/../../etc/hosts", q()).status == 404
+          && api.handle("/api/photo/", q()).status == 404
+          && api.handle("/api/photo/ABCDEF0123456789", q()).status == 404
+          && api.handle("/api/photo/" + first.id + "0", q()).status == 404);
+
+      r = api.handle("/api/weather", q("lat", "31.778", "lon", "35.234"));
+      WeatherService.Result direct = weather.get(31.778, 35.234);
+      check("api weather passes through", r.status == direct.status && text(r).equals(direct.json)
+          && r.status == 200 && "application/json".equals(r.mime));
+      check("api weather bad params", api.handle("/api/weather", q()).status == 400
+          && api.handle("/api/weather", q("lat", "abc", "lon", "35")).status == 400
+          && api.handle("/api/weather", q("lat", "32")).status == 400
+          && api.handle("/api/weather", q("lat", "NaN", "lon", "35")).status == 400
+          && api.handle("/api/weather", q("lat", "95", "lon", "35")).status == 400);
+
+      r = api.handle("/api/nope", q());
+      check("api unknown route", r.status == 404 && text(r).equals("{\"error\":\"not-found\"}"));
+
+      fetcher.fail = true;
+      clock.now += 60 * MIN;
+      r = api.handle("/api/weather", q("lat", "40", "lon", "10"));
+      check("api weather unavailable passes status", r.status == 503);
+
+      File gone = new File(System.getProperty("java.io.tmpdir"), "homehq-api-gone-" + System.nanoTime());
+      r = new LocalApi(new PhotoStore(gone), weather).handle("/api/photos", q());
+      check("api photos reason", text(r).contains("\"photos\":[]") && text(r).contains("\"reason\":\"missing\""));
+    } finally {
+      deleteTree(d);
+      cache.delete();
     }
   }
 }
