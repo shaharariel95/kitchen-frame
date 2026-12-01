@@ -53,7 +53,7 @@ body {
 #weather {
   position: absolute;
   right: 48px;
-  top: 214px;
+  top: 204px;
   width: 560px;
 }
 #weather .magnets {
@@ -78,7 +78,7 @@ body {
 .magnet b { font-size: var(--fs-temp); font-weight: 700; }
 .magnet.now { background: var(--sun); }
 #weather .updated {
-  margin-top: 8px;
+  margin-top: 4px;
   font-size: 16px;
   opacity: .7;
 }
@@ -86,18 +86,20 @@ body {
 /* ---------- sticky note (rain alert) ---------- */
 #sticky {
   position: absolute;
-  right: 60px;
-  top: 358px;
-  width: 340px;
-  padding: 18px 22px;
+  left: 676px;
+  top: 28px;
+  width: 200px;
+  padding: 16px 14px 18px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  text-align: center;
   background: var(--sticky);
   transform: rotate(-3deg);
   font-family: var(--font-hand);
-  font-size: 26px;
-  line-height: 1.4;
+  font-size: 28px;
+  line-height: 1.3;
   box-shadow: 0 6px 12px rgba(0, 0, 0, .18);
 }
 #sticky[hidden] { display: none; }
@@ -107,9 +109,9 @@ body {
 #recipe {
   position: absolute;
   right: 48px;
-  top: 366px;
+  top: 364px;
   width: 560px;
-  height: 408px;
+  height: 402px;
   padding: 6px 24px 0;
   background-color: var(--paper);
   background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 55px, var(--rule) 55px, var(--rule) 56px);
