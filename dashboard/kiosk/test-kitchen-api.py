@@ -15,6 +15,9 @@ KIOSK = Path(__file__).resolve().parent
 PKG = KIOSK / "src/com/wesbos/homehq"
 SOURCES = [
     PKG / "TrustRoots.java",
+    PKG / "Json.java",
+    PKG / "HttpsFetcher.java",
+    PKG / "WeatherService.java",
 ]
 TESTS = KIOSK / "test/KitchenApiTests.java"
 
