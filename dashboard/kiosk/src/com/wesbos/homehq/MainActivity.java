@@ -740,9 +740,33 @@ public class MainActivity extends Activity {
       if (NavigationService.isConnected()) return;
       // Writing the same list doesn't notify Android, so take the service off and put it back.
       setNavigationServices(others);
-      rebindHandler.postDelayed(() -> setNavigationServices(cur), NAV_REBIND_MS);
+      rebindHandler.postDelayed(() -> {
+        setNavigationServices(cur);
+        // Dragon Touch Classic10 Charm (Android 6): after every boot the accessibility manager's
+        // list of installed services is stale, so it ignores the rebind. Only a whole-package
+        // change makes it re-read that list; a component change of our own is ignored.
+        rebindHandler.postDelayed(() -> {
+          if (!NavigationService.isConnected()) refreshAccessibilityServices();
+        }, NAV_CHECK_MS);
+      }, NAV_REBIND_MS);
       Log.i(TAG, "Navigation service listed but not running, rebinding");
     }, NAV_CHECK_MS);
+  }
+
+  /** Empty package (no code, no components) that exists only to be disabled and re-enabled. */
+  static final String NUDGE_PACKAGE = "com.wesbos.homehq.nudge";
+
+  /**
+   * Local workaround, needs root (`su`) and the nudge package installed: disabling and re-enabling
+   * a whole package is the one change that makes Android 6's accessibility manager re-read its
+   * installed services. Does nothing when the nudge package is missing; failures are only logged.
+   */
+  private void refreshAccessibilityServices() {
+    runAsRoot("pm list packages " + NUDGE_PACKAGE + " | grep -qx package:" + NUDGE_PACKAGE
+        + " && pm disable " + NUDGE_PACKAGE + " && pm enable " + NUDGE_PACKAGE, () -> {
+      setAccessibilityEnabled();
+      Log.i(TAG, "Navigation service still not running, nudged accessibility services");
+    });
   }
 
   private String navigationService() {
@@ -914,6 +938,23 @@ public class MainActivity extends Activity {
         boot ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
         PackageManager.DONT_KILL_APP);
     Log.i(TAG, "Start after boot " + (boot ? "on" : "off"));
+  }
+
+  /** Runs a shell command with `su -c` off the main thread; runs onSuccess (on that thread) on exit 0. */
+  private void runAsRoot(String command, Runnable onSuccess) {
+    new Thread(() -> {
+      try {
+        Process p = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
+        p.getOutputStream().close();
+        java.io.InputStream out = p.getInputStream();
+        while (out.read() != -1) { /* drain */ }
+        int code = p.waitFor();
+        if (code == 0) onSuccess.run();
+        else Log.w(TAG, "Root command exited " + code + ": " + command);
+      } catch (IOException | InterruptedException | RuntimeException e) {
+        Log.w(TAG, "Root command failed: " + command, e);
+      }
+    }, "root-command").start();
   }
 
   /** Watches for the two-finger exit hold; all touches still go to the page (after a stale-touch reset). */

@@ -86,12 +86,27 @@ public class NavigationHarness {
   int checkSelfPermission(String value) { return permission; }
   String getPackageName() { return "com.wesbos.homehq"; }
   Object getContentResolver() { return null; }
+  static String rootCommands = "";
+  void runAsRoot(String command, Runnable onSuccess) {
+    rootCommands += command + ";";
+    onSuccess.run();
+  }
 
 __METHOD__
 
   static void check(String name, String before, int master, int permission,
                     boolean refuseWrites, String after, int expectedMaster,
                     int serviceWrites, int masterWrites) {
+    check(name, before, master, permission, refuseWrites, after, expectedMaster,
+          serviceWrites, masterWrites, "");
+  }
+  static final String REFRESH =
+      "pm list packages com.wesbos.homehq.nudge | grep -qx package:com.wesbos.homehq.nudge"
+      + " && pm disable com.wesbos.homehq.nudge && pm enable com.wesbos.homehq.nudge;";
+  static void check(String name, String before, int master, int permission,
+                    boolean refuseWrites, String after, int expectedMaster,
+                    int serviceWrites, int masterWrites, String rootCommands) {
+    NavigationHarness.rootCommands = "";
     Settings.Secure.services = before;
     Settings.Secure.master = master;
     Settings.Secure.reads = Settings.Secure.serviceWrites = Settings.Secure.masterWrites = 0;
@@ -103,6 +118,7 @@ __METHOD__
         expectedMaster != Settings.Secure.master ||
         serviceWrites != Settings.Secure.serviceWrites ||
         masterWrites != Settings.Secure.masterWrites ||
+        !rootCommands.equals(NavigationHarness.rootCommands) ||
         (permission != 0 && Settings.Secure.reads != 0)) {
       throw new AssertionError(name);
     }
@@ -124,9 +140,12 @@ __METHOD__
     // PF1508 (Android 15): after boot the switch alone doesn't bind it, so this must follow too.
     NavigationService.connected = false;
     Handler.runNow = true;
-    check("selected, master off, still unbound: rebind", OWN, 0, 0, false, OWN, 1, 2, 1);
-    check("selected, master on, unbound: rebind", OWN, 1, 0, false, OWN, 1, 2, 0);
-    check("other services kept through a rebind", OTHER + ":" + OWN, 0, 0, false, OTHER + ":" + OWN, 1, 2, 1);
+    // Classic10 Charm (Android 6): still unbound after the rebind, so the nudge package is disabled
+    // and re-enabled as root to make the accessibility manager re-read its services.
+    check("selected, master off, still unbound: rebind then refresh", OWN, 0, 0, false, OWN, 1, 2, 2, REFRESH);
+    check("selected, master on, unbound: rebind then refresh", OWN, 1, 0, false, OWN, 1, 2, 1, REFRESH);
+    check("other services kept through a rebind and refresh", OTHER + ":" + OWN, 0, 0, false,
+          OTHER + ":" + OWN, 1, 2, 2, REFRESH);
     NavigationService.connected = true;
     check("selected, master off, bound by then: no rebind", OWN, 0, 0, false, OWN, 1, 0, 1);
     Handler.runNow = false;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An empty package: no code, no components, no permissions. Home HQ disables and re-enables it
+     as root when its navigation service won't bind after boot, because only a whole-package change
+     makes Android 6's accessibility manager re-read its installed services
+     (MainActivity.refreshAccessibilityServices). Seen on a Dragon Touch Classic10 Charm. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.wesbos.homehq.nudge">
+  <application android:label="Home HQ nudge" android:hasCode="false" />
+</manifest>
