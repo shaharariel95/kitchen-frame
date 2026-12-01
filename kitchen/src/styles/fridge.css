@@ -103,19 +103,21 @@ body {
 #sticky[hidden] { display: none; }
 #sticky svg { width: 52px; height: 52px; flex: none; }
 
-/* ---------- recipe: taped, lined index card ---------- */
+/* ---------- recipe: taped, lined index card (right column, below the weather row) ---------- */
 #recipe {
   position: absolute;
   right: 48px;
-  top: 480px;
+  top: 366px;
   width: 560px;
-  height: 290px;
-  padding: 16px 28px;
+  height: 408px;
+  padding: 6px 24px 0;
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 45px, var(--rule) 45px, var(--rule) 46px);
+  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 55px, var(--rule) 55px, var(--rule) 56px);
+  background-position: 0 66px;
   transform: rotate(1deg);
   box-shadow: var(--paper-shadow);
   font-family: var(--font-hand);
+  touch-action: none;
 }
 #recipe .tape {
   position: absolute;
@@ -127,23 +129,50 @@ body {
   background: var(--tape);
   transform: rotate(-4deg);
 }
+#recipe .head {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 #recipe h2 {
   font-size: var(--fs-recipe-title);
-  line-height: 46px;
+  line-height: 1.1;
   color: var(--red);
   font-weight: 600;
+  white-space: nowrap;
 }
+#recipe ul { list-style: none; }
 #recipe li {
-  list-style: none;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: var(--fs-recipe-item);
-  line-height: 46px;
+  line-height: 1.15;
+}
+#recipe li:active { background: rgba(255, 207, 74, .25); }
+#recipe li .box {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+#recipe li .check { position: absolute; left: 0; top: -8px; width: 40px; height: 40px; }
+#recipe li .name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#recipe li .amount { flex: none; font-weight: 600; margin-right: 6px; }
+#recipe li.on .name,
+#recipe li.on .amount {
+  text-decoration: line-through;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 3px;
+  opacity: .6;
 }
 #recipe .go {
-  position: absolute;
-  bottom: 16px;
-  left: 24px;
   min-height: var(--tap);
-  padding: 0 32px;
+  padding: 0 28px;
   border: 0;
   border-radius: 999px;
   background: var(--red);
@@ -154,6 +183,22 @@ body {
   box-shadow: var(--magnet-shadow);
 }
 #recipe .go:active { transform: translateY(2px); box-shadow: none; }
+#recipe .dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -22px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+#recipe .dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(31, 42, 68, .25);
+}
+#recipe .dots i.cur { background: var(--red); }
 
 /* ---------- polaroid (left = RTL end) ---------- */
 #photo {
@@ -244,8 +289,71 @@ body {
 #gear:active { transform: translateY(2px); box-shadow: none; }
 #gear svg { width: 30px; height: 30px; }
 
-#overlay { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; }
+#overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 800px;
+  background: rgba(31, 42, 68, .62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 #overlay[hidden] { display: none; }
+
+/* ---------- step view: one big index card ---------- */
+.steps-card {
+  position: relative;
+  width: 1040px;
+  height: 640px;
+  padding: 40px 56px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 63px, var(--rule) 63px, var(--rule) 64px);
+  transform: rotate(-.5deg);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .35);
+  font-family: var(--font-hand);
+}
+.steps-title { font-size: 40px; font-weight: 600; color: var(--red); }
+.steps-count { margin-top: 6px; font-size: 30px; }
+.steps-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 46px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.steps-nav { display: flex; gap: 24px; }
+.steps-card button {
+  min-height: 72px;
+  padding: 0 40px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--paper);
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 600;
+  box-shadow: var(--magnet-shadow);
+}
+.steps-card button:active { transform: translateY(2px); box-shadow: none; }
+.steps-card .prev { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); }
+.steps-card .next { flex: 1; }
+.steps-card button:disabled { opacity: .35; }
+.steps-card .close {
+  position: absolute;
+  left: 32px;
+  top: 28px;
+  min-height: 60px;
+  padding: 0 28px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  font-size: 28px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

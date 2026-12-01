@@ -15,6 +15,9 @@ import { startWeather } from './ui/weather-view.js';
 import { createPhotoDeck } from './photos.js';
 import { startPhotos } from './ui/photo-view.js';
 import { loadSettings } from './settings.js';
+import recipes from './recipes.js';
+import { createTicks } from './ticks.js';
+import { startRecipes } from './ui/recipe-view.js';
 
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -31,13 +34,16 @@ export function mount(root, now = new Date()) {
     `<div id="clock">${formatClock(now)}<span class="date">${formatHebrewDate(now)}</span></div>` +
     '<div id="weather"></div>' +
     '<div id="sticky" hidden></div>' +
-    '<div id="recipe"><div class="tape"></div><h2>המתכון של היום</h2>' +
-    '<ul><li>בקרוב</li></ul><button class="go" type="button">בואו נכין</button></div>' +
+    '<div id="recipe"></div>' +
     '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch });
+  const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
+  ticks.resetIfNewDay(); // before the first render; Task 10 calls it on every clock tick
+  startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
   startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
+  return { ticks };
 }
 
 mount(document.getElementById('app'));
