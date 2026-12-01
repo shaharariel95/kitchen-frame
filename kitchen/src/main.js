@@ -12,6 +12,9 @@ import './styles/tokens.css';
 import './styles/fridge.css';
 import { formatClock, formatHebrewDate } from './time.js';
 import { startWeather } from './ui/weather-view.js';
+import { createPhotoDeck } from './photos.js';
+import { startPhotos } from './ui/photo-view.js';
+import { loadSettings } from './settings.js';
 
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -20,7 +23,7 @@ const GEAR_SVG =
 
 // Dev only: forward ?fake=... from the page URL to the fake API (e.g. ?fake=down).
 const FAKE = import.meta.env.DEV ? new URLSearchParams(location.search).get('fake') : null;
-const apiFetch = (url) => window.fetch(FAKE ? `${url}&fake=${encodeURIComponent(FAKE)}` : url);
+const apiFetch = (url) => window.fetch(FAKE ? `${url}${url.includes('?') ? '&' : '?'}fake=${encodeURIComponent(FAKE)}` : url);
 
 export function mount(root, now = new Date()) {
   root.innerHTML =
@@ -34,6 +37,7 @@ export function mount(root, now = new Date()) {
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch });
+  startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
 }
 
 mount(document.getElementById('app'));

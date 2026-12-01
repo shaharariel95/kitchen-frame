@@ -167,11 +167,43 @@ body {
   transform: rotate(-1.5deg);
   box-shadow: var(--paper-shadow);
 }
+#photo { touch-action: none; }
 #photo .frame {
+  position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   background: linear-gradient(135deg, #8EC5E8, #F6B7A8);
 }
+#photo .frame img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+#photo .frame img.in { opacity: 1; }
+#photo .empty {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  font-family: var(--font-hand);
+  background: var(--enamel-mid);
+}
+#photo .empty .hint { font-size: 38px; font-weight: 600; }
+#photo .empty .sub { font-size: 24px; line-height: 1.5; }
 #photo .pin {
   position: absolute;
   top: -12px;
