@@ -1,0 +1,65 @@
+// Open-Meteo forecast helpers. Times in the forecast are local wall-clock strings
+// ("2026-12-02T14:00", Asia/Jerusalem), so they are parsed as local time, never UTC.
+
+const RAIN_CODES = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+
+export function parseLocal(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s);
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+}
+
+export async function fetchWeather({ fetch, lat, lon }) {
+  try {
+    const res = await fetch(`/api/weather?lat=${lat}&lon=${lon}`);
+    if (!res.ok) return null;
+    const body = await res.json();
+    if (!body || !body.forecast || !body.forecast.hourly) return null;
+    return body;
+  } catch {
+    return null;
+  }
+}
+
+function currentIndex(times, now) {
+  let found = -1;
+  for (let i = 0; i < times.length; i++) {
+    if (parseLocal(times[i]) <= now) found = i; else break;
+  }
+  // Past the end of the data: the last entry no longer describes the current hour.
+  if (found >= 0 && now - parseLocal(times[found]) >= 3600000) return -1;
+  return found;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+export function hoursFrom(forecast, now, count = 8) {
+  const h = forecast.hourly;
+  const start = currentIndex(h.time, now);
+  if (start < 0) return [];
+  const out = [];
+  for (let i = start; i < h.time.length && out.length < count; i++) {
+    const time = parseLocal(h.time[i]);
+    out.push({
+      time,
+      label: i === start ? 'עכשיו' : pad2(time.getHours()),
+      temp: Math.round(h.temperature_2m[i]),
+      code: h.weather_code[i],
+      isDay: h.is_day[i] === 1,
+      pop: h.precipitation_probability[i],
+    });
+  }
+  return out;
+}
+
+// First hour from the current hour until 23:00 today that is rainy; null if none.
+export function rainAlert(forecast, now) {
+  const h = forecast.hourly;
+  const start = currentIndex(h.time, now);
+  if (start < 0) return null;
+  for (let i = start; i < h.time.length; i++) {
+    const time = parseLocal(h.time[i]);
+    if (time.getDate() !== now.getDate() || time.getMonth() !== now.getMonth()) break;
+    if (h.precipitation_probability[i] >= 50 || RAIN_CODES(h.weather_code[i])) return time;
+  }
+  return null;
+}

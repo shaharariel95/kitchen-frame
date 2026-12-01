@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import fs from 'node:fs';
+import { fetchWeather, hoursFrom, rainAlert } from '../src/weather.js';
+import { iconFor } from '../src/icons.js';
+import { startWeather } from '../src/ui/weather-view.js';
+
+const fixture = JSON.parse(fs.readFileSync('dev/fixtures/weather.json', 'utf8'));
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m);
+
+// Fixture copy where every hour is dry and has pop 0, so tests set only what they need.
+function dryForecast() {
+  const f = JSON.parse(JSON.stringify(fixture.forecast));
+  f.hourly.precipitation_probability = f.hourly.precipitation_probability.map(() => 0);
+  f.hourly.weather_code = f.hourly.weather_code.map(() => 1);
+  return f;
+}
+const idx = (f, s) => f.hourly.time.indexOf(s);
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('hoursFrom', () => {
+  it('8 hours starting at now', () => {
+    const hours = hoursFrom(fixture.forecast, at(2, 14, 10));
+    expect(hours).toHaveLength(8);
+    expect(hours.map((h) => h.label)).toEqual(['עכשיו', '15', '16', '17', '18', '19', '20', '21']);
+    expect(hours[0].time).toEqual(at(2, 14));
+    expect(hours[0].temp).toBe(Math.round(fixture.forecast.hourly.temperature_2m[14]));
+    expect(hours[0]).toHaveProperty('code');
+    expect(typeof hours[0].isDay).toBe('boolean');
+    expect(typeof hours[0].pop).toBe('number');
+  });
+
+  it('crosses midnight', () => {
+    const hours = hoursFrom(fixture.forecast, at(2, 22, 10));
+    expect(hours.map((h) => h.label)).toEqual(['עכשיו', '23', '00', '01', '02', '03', '04', '05']);
+    expect(hours[2].time).toEqual(at(3, 0));
+  });
+
+  it('returns fewer hours when data runs out, and [] when now is outside the data', () => {
+    expect(hoursFrom(fixture.forecast, at(3, 22, 0))).toHaveLength(2);
+    expect(hoursFrom(fixture.forecast, at(10, 12, 0))).toEqual([]);
+  });
+});
+
+describe('rainAlert', () => {
+  it('none when all pop < 50 and no rain codes', () => {
+    const f = dryForecast();
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T18:00')] = 49;
+    f.hourly.weather_code[idx(f, '2026-12-02T19:00')] = 3;
+    expect(rainAlert(f, at(2, 14, 10))).toBeNull();
+  });
+
+  it('first rainy hour today (by pop, and by code)', () => {
+    const f = dryForecast();
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T18:00')] = 50;
+    f.hourly.weather_code[idx(f, '2026-12-02T20:00')] = 61;
+    expect(rainAlert(f, at(2, 14, 10))).toEqual(at(2, 18));
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T18:00')] = 10;
+    expect(rainAlert(f, at(2, 14, 10))).toEqual(at(2, 20));
+  });
+
+  it('counts the current hour but not earlier hours', () => {
+    const f = dryForecast();
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T13:00')] = 90;
+    expect(rainAlert(f, at(2, 14, 10))).toBeNull();
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T14:00')] = 90;
+    expect(rainAlert(f, at(2, 14, 10))).toEqual(at(2, 14));
+  });
+
+  it('ignores rain after 23:00 but includes 23:00', () => {
+    const f = dryForecast();
+    f.hourly.weather_code[idx(f, '2026-12-03T00:00')] = 65;
+    f.hourly.precipitation_probability[idx(f, '2026-12-03T05:00')] = 100;
+    expect(rainAlert(f, at(2, 14, 10))).toBeNull();
+    f.hourly.weather_code[idx(f, '2026-12-02T23:00')] = 95;
+    expect(rainAlert(f, at(2, 14, 10))).toEqual(at(2, 23));
+  });
+});
+
+describe('iconFor', () => {
+  const codes = [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99];
+  it('every code 0-99 used by WMO returns an svg', () => {
+    for (const code of codes) {
+      for (const isDay of [true, false]) {
+        const svg = iconFor(code, isDay);
+        expect(svg.startsWith('<svg'), `code ${code}`).toBe(true);
+        expect(svg.endsWith('</svg>')).toBe(true);
+      }
+    }
+    expect(iconFor(42, true).startsWith('<svg')).toBe(true); // unknown code falls back
+  });
+  it('night variants differ for clear and partly cloudy only', () => {
+    expect(iconFor(0, false)).not.toBe(iconFor(0, true));
+    expect(iconFor(2, false)).not.toBe(iconFor(2, true));
+    expect(iconFor(63, false)).toBe(iconFor(63, true));
+  });
+});
+
+describe('fetchWeather', () => {
+  it('returns the payload on 200 and null on non-200 or network error', async () => {
+    const ok = vi.fn(async () => ({ ok: true, status: 200, json: async () => fixture }));
+    expect(await fetchWeather({ fetch: ok, lat: 31.778, lon: 35.234 })).toEqual(fixture);
+    expect(ok.mock.calls[0][0]).toBe('/api/weather?lat=31.778&lon=35.234');
+    const bad = async () => ({ ok: false, status: 503, json: async () => ({ error: 'unavailable' }) });
+    expect(await fetchWeather({ fetch: bad, lat: 1, lon: 2 })).toBeNull();
+    const boom = async () => { throw new Error('net'); };
+    expect(await fetchWeather({ fetch: boom, lat: 1, lon: 2 })).toBeNull();
+  });
+});
+
+describe('weather view', () => {
+  const setup = () => {
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div>';
+    return [document.getElementById('weather'), document.getElementById('sticky')];
+  };
+  const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
+
+  it('503 shows placeholders and schedules a retry', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const fetch = vi.fn(async () => resp(503, { error: 'unavailable' }));
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const magnets = el.querySelectorAll('.magnet');
+    expect(magnets).toHaveLength(8);
+    expect([...magnets].every((m) => m.textContent.includes('—'))).toBe(true);
+    expect(sticky.hidden).toBe(true);
+    await vi.advanceTimersByTimeAsync(14999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(30000); // second retry after 30 s
+    expect(fetch).toHaveBeenCalledTimes(3);
+    w.stop();
+  });
+
+  it('retry backoff doubles and caps at 10 minutes', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const fetch = vi.fn(async () => resp(503, {}));
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    for (const ms of [15000, 30000, 60000, 120000, 240000, 480000, 600000, 600000]) {
+      const before = fetch.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(fetch.mock.calls.length).toBe(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch.mock.calls.length).toBe(before + 1);
+    }
+    w.stop();
+  });
+
+  it('good data renders 8 magnets, a yellow current one, and refreshes every 10 min', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const fetch = vi.fn(async () => resp(200, { ...fixture, stale: false }));
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    const magnets = el.querySelectorAll('.magnet');
+    expect(magnets).toHaveLength(8);
+    expect(magnets[0].classList.contains('now')).toBe(true);
+    expect(magnets[0].textContent).toContain('עכשיו');
+    expect(magnets[0].querySelector('svg')).not.toBeNull();
+    expect(el.textContent).not.toContain('עודכן');
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    w.stop();
+  });
+
+  it('shows the rain sticky note only when rain is coming', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const f = dryForecast();
+    f.hourly.weather_code[idx(f, '2026-12-02T18:00')] = 63;
+    const fetch = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: f }));
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sticky.hidden).toBe(false);
+    expect(sticky.textContent).toContain('גשם מ־18:00');
+    expect(sticky.querySelector('svg')).not.toBeNull();
+    w.stop();
+    const [el2, sticky2] = setup();
+    const dry = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: dryForecast() }));
+    const w2 = startWeather(el2, sticky2, { fetch: dry, now: () => at(2, 14, 10) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sticky2.hidden).toBe(true);
+    w2.stop();
+  });
+
+  it('stale data shows updated-ago', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const now = at(2, 14, 10);
+    const fetch = vi.fn(async () => resp(200, { forecast: fixture.forecast, stale: true, fetchedAt: now.getTime() - 40 * 60000 }));
+    const w = startWeather(el, sticky, { fetch, now: () => now });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el.textContent).toContain('עודכן לפני 40 דק׳');
+    w.stop();
+  });
+
+  it('stale data older than an hour uses hours', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const now = at(2, 14, 10);
+    const fetch = vi.fn(async () => resp(200, { forecast: fixture.forecast, stale: true, fetchedAt: now.getTime() - 130 * 60000 }));
+    const w = startWeather(el, sticky, { fetch, now: () => now });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el.textContent).toContain('עודכן לפני 2 שע׳');
+    w.stop();
+  });
+});
