@@ -1,4 +1,4 @@
-import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents } from '../weather.js';
+import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents, bestTimeOut } from '../weather.js';
 import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION } from '../config.js';
 import { isClockValid, formatHebrewCalendar } from '../time.js';
@@ -29,6 +29,14 @@ function magnetsHtml(hours, events = []) {
   });
   for (let n = hours.length; n < MAGNETS; n++) items.push('<div class="magnet"><span>\u2014</span><b>\u2014</b></div>');
   return items.join('');
+}
+
+// "הכי טוב לצאת: 10:00–13:00" ("עכשיו" when the stretch starts in the current hour), or ''.
+function bestText(forecast, t) {
+  const b = bestTimeOut(forecast, t);
+  if (!b) return '';
+  const from = b.start.getHours() === t.getHours() ? 'עכשיו' : `${pad2(b.start.getHours())}:00`;
+  return `הכי טוב לצאת: ${from}–${pad2(b.end.getHours())}:00`;
 }
 
 export function agoText(ms) {
@@ -97,10 +105,17 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
     row.addEventListener('scroll', () => { scrolledAt = Date.now(); }, { passive: true });
     const rain = rainAlert(last.forecast, t);
     const hint = dayHint(last.forecast, t);
+    const best = bestText(last.forecast, t);
+    // Rain first, then the best time to go out, then the dressing hint.
     if (rain) {
       const text = rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם מ־${pad2(rain.getHours())}:00`;
       stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>`;
       stickyEl.classList.toggle('long', text.length > 14);
+      stickyEl.hidden = false;
+    } else if (best) {
+      const [label, range] = best.split(': ');
+      stickyEl.innerHTML = `<span>${label}<br><b dir="ltr">${range}</b></span>`;
+      stickyEl.classList.add('long');
       stickyEl.hidden = false;
     } else if (hint) {
       stickyEl.innerHTML = `<span>${hint}</span>`;
@@ -163,13 +178,13 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   const minute = setInterval(() => { try { render(lastStale); } catch (e) { console.warn('weather redraw', e); } }, 60 * 1000);
   return {
     stop() { stopped = true; clearTimeout(timer); clearInterval(minute); },
-    // One line for the morning greeting: today's range plus rain or a hint.
+    // One line for the morning greeting: today's range, rain or the best time out, and the hint.
     summary() {
       const t = now();
       if (!last || !isClockValid(t)) return '';
       const rain = rainAlert(last.forecast, t);
-      const extra = rain ? `גשם מ־${pad2(rain.getHours())}:00` : dayHint(last.forecast, t) || '';
-      return [summaryText, extra].filter(Boolean).join('. ');
+      const extra = rain ? `גשם מ־${pad2(rain.getHours())}:00` : bestText(last.forecast, t);
+      return [summaryText, extra, dayHint(last.forecast, t) || ''].filter(Boolean).join('. ');
     },
   };
 }

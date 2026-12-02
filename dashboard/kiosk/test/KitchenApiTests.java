@@ -126,7 +126,7 @@ public class KitchenApiTests {
   static void weatherChecks() throws Exception {
     check("weather url", WeatherService.forecastUrl(31.778, 35.234).equals(
         "https://api.open-meteo.com/v1/forecast?latitude=31.778&longitude=35.234"
-        + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
+        + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index"
         + "&current=temperature_2m,weather_code,is_day"
         + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max"
         + "&timezone=Asia%2FJerusalem&forecast_days=7"));

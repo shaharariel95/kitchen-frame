@@ -142,3 +142,36 @@ export function sunEvents(forecast, now, hours) {
   }
   return out.sort((a, b) => a.time - b.time);
 }
+
+// The longest stretch of at least 2 hours, from the current hour until 20:00 today, that is dry
+// (rain chance under 30%, no rain code) and comfortable (14–30°, and UV under 6 between 11:00 and
+// 15:00 when the hourly UV is known). Returns { start, end } (end = the hour after the last good
+// one) or null. The earliest stretch wins a tie.
+export function bestTimeOut(forecast, now) {
+  const h = forecast && forecast.hourly;
+  if (!h) return null;
+  const start = currentIndex(h.time, now);
+  if (start < 0) return null;
+  const uv = Array.isArray(h.uv_index) ? h.uv_index : [];
+  let best = null;
+  let runStart = null;
+  let i = start;
+  for (; i < h.time.length; i++) {
+    const t = parseLocal(h.time[i]);
+    if (t.getDate() !== now.getDate() || t.getHours() >= 20) break;
+    const hour = t.getHours();
+    const temp = h.temperature_2m[i];
+    const good = h.precipitation_probability[i] < 30 && !RAIN_CODES(h.weather_code[i])
+      && temp >= 14 && temp <= 30
+      && !(hour >= 11 && hour < 15 && typeof uv[i] === 'number' && uv[i] >= 6);
+    if (good && runStart === null) runStart = i;
+    if (!good && runStart !== null) {
+      if (i - runStart >= 2 && (!best || i - runStart > best[1] - best[0])) best = [runStart, i];
+      runStart = null;
+    }
+  }
+  if (runStart !== null && i - runStart >= 2 && (!best || i - runStart > best[1] - best[0])) best = [runStart, i];
+  if (!best) return null;
+  const s = parseLocal(h.time[best[0]]);
+  return { start: s, end: new Date(s.getTime() + (best[1] - best[0]) * 3600000) };
+}

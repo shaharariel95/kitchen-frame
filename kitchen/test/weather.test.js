@@ -182,11 +182,29 @@ describe('weather view', () => {
     expect(sticky.querySelector('svg')).not.toBeNull();
     w.stop();
     const [el2, sticky2] = setup();
-    const dry = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: dryForecast() }));
+    const cold = dryForecast(); // dry but too cold to go out, and no dressing hint (min above 12)
+    cold.hourly.temperature_2m = cold.hourly.temperature_2m.map(() => 13);
+    const dry = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: cold }));
     const w2 = startWeather(el2, sticky2, { fetch: dry, now: () => at(2, 14, 10) });
     await vi.advanceTimersByTimeAsync(0);
     expect(sticky2.hidden).toBe(true);
     w2.stop();
+  });
+
+  it('without rain the sticky shows the best time to go out, ahead of the hint', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    const f = dryForecast();
+    f.hourly.temperature_2m = f.hourly.temperature_2m.map(() => 20);
+    f.hourly.precipitation_probability[idx(f, '2026-12-02T13:00')] = 40;
+    f.daily.temperature_2m_min[0] = 5; // would give the "cold" hint
+    const fetch = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: f }));
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 9, 30) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sticky.hidden).toBe(false);
+    expect(sticky.textContent).toBe('הכי טוב לצאת14:00–20:00');
+    expect(w.summary()).toContain('הכי טוב לצאת: 14:00–20:00. קר היום');
+    w.stop();
   });
 
   it('stale data shows updated-ago', async () => {
