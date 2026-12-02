@@ -20,6 +20,7 @@ import recipes from './recipes.js';
 import { createTicks } from './ticks.js';
 import { startRecipes } from './ui/recipe-view.js';
 import { startSettings } from './ui/settings-view.js';
+import { startTimer } from './ui/timer-view.js';
 
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -52,6 +53,7 @@ export function mount(root) {
     '<div id="recipe"></div>' +
     '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
+    '<button id="timer" type="button" aria-label="טיימר"></button>' +
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
@@ -59,7 +61,8 @@ export function mount(root) {
   const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
   startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'));
-  startClock(root.querySelector('#clock'), { ticks, onNewDay: recipeView.redraw, forceNight: FORCE_NIGHT });
+  // Each morning the ticks clear and the card moves on to the next smoothie.
+  startClock(root.querySelector('#clock'), { ticks, onNewDay: recipeView.next, forceNight: FORCE_NIGHT });
 
   const body = document.body;
   const idle = createIdle({
@@ -68,6 +71,16 @@ export function mount(root) {
     onWake: () => body.classList.remove('saver'),
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
+  startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => idle.wake() });
+  // A plain tap on the photo (not a swipe) goes straight to the full-screen photos.
+  const photoEl = root.querySelector('#photo');
+  let down = null;
+  photoEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  photoEl.addEventListener('pointerup', (e) => {
+    if (down && Math.abs(e.clientX - down.x) < 12 && Math.abs(e.clientY - down.y) < 12 && Date.now() - down.t < 600
+        && root.querySelector('#overlay').hidden) idle.sleepNow();
+    down = null;
+  });
   setInterval(() => idle.tick(), 1000);
   // Capture phase: a touch that only wakes the screensaver never reaches the page,
   // and neither does the click the browser fires right after it.

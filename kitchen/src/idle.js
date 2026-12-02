@@ -19,6 +19,8 @@ export function createIdle({ delayMs, onSleep, onWake, now = () => Date.now() })
       }
     },
     setDelay(ms) { delayMs = ms; this.tick(); },
+    wake() { last = now(); if (asleep) { asleep = false; onWake(); } },
+    sleepNow() { if (!asleep) { asleep = true; onSleep(); } },
     isAsleep: () => asleep,
   };
 }

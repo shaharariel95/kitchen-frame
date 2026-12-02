@@ -71,5 +71,5 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
 
   attachSwipe(el, { onLeft: () => go(1), onRight: () => go(-1) });
   render();
-  return { redraw: render };
+  return { redraw: render, next: () => go(1) };
 }

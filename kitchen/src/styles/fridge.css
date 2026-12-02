@@ -430,3 +430,24 @@ body.saver.night #clock {
 .day-temp b { font-size: 38px; }
 .day-rain { color: var(--pin-blue); font-family: var(--font-ui); }
 .days-card { height: 740px; padding-top: 28px; padding-bottom: 24px; }
+
+/* ---------- kitchen timer magnet (above the gear) ---------- */
+#timer {
+  position: absolute; left: 18px; bottom: 92px;
+  min-width: var(--tap); height: var(--tap); padding: 0 10px;
+  border: 0; border-radius: 28px;
+  background: var(--paper); color: var(--ink); box-shadow: var(--magnet-shadow);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-ui); font-size: 22px; font-weight: 700;
+  z-index: 3;
+}
+#timer svg { width: 30px; height: 30px; }
+#timer.running { background: var(--red); color: var(--paper); }
+#timer:active { transform: translateY(2px); box-shadow: none; }
+/* a running timer stays visible on the screensaver */
+body.saver #timer.running { display: flex; left: 32px; bottom: 32px; }
+body.saver #timer:not(.running) { display: none; }
+.timer-card { align-items: center; justify-content: center; gap: 36px; }
+.timer-presets { display: grid; grid-template-columns: repeat(3, 220px); gap: 24px; }
+.steps-card .timer-presets .preset { min-height: 96px; font-size: 40px; }
+.timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red); }

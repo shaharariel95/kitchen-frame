@@ -38,6 +38,14 @@ adb push C:\path\to\photos\. /sdcard/Pictures/HomeHQ/
 
 New photos appear within one photo interval (default 2 minutes). JPG, PNG and WebP are shown.
 
+## Using it
+
+- Weather: swipe the magnets sideways for the next 24 hours; tap them for the next 7 days.
+- Recipes: swipe the card for another smoothie, tap an ingredient to tick it, `בואו נכין` for steps.
+  Each morning (end of night mode) the ticks clear and the next smoothie comes up.
+- Photo: swipe to flip, tap for full-screen photos.
+- Timer magnet (above the gear): pick minutes; when time is up the screen wakes and beeps until `עצרו`.
+
 ## Settings
 
 Tap the gear magnet (bottom left): screensaver delay, photo interval, night-mode start and end.
