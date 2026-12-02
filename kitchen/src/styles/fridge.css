@@ -566,3 +566,8 @@ body.saver.night #clock[data-temp]::after { display: block; margin: 12px 0 0; fo
 .nightlight { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(120, 66, 20, .55); font-family: var(--font-ui); font-weight: 700; }
 .nl-time { font-size: 200px; line-height: 1; }
 .nl-temp { font-size: 64px; }
+/* screen off */
+#dark { bottom: 240px; }
+#blackout { position: absolute; inset: 0; background: #000; z-index: 20; }
+#blackout[hidden] { display: none; }
+body.saver #dark { display: none; }

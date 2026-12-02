@@ -36,6 +36,18 @@ final class LocalApi {
     @Override public long taken(File file) { return 0; }
   };
 
+  /** Turns the backlight off (dark) or back to normal. The kiosk implements it on the UI thread. */
+  interface Screen {
+    void setDark(boolean dark);
+  }
+
+  private Screen screen = null;
+
+  LocalApi withScreen(Screen screen) {
+    this.screen = screen;
+    return this;
+  }
+
   LocalApi withPhotoInfo(PhotoInfo info) {
     this.info = info;
     return this;
@@ -52,6 +64,12 @@ final class LocalApi {
     if (path.equals("/api/photos")) return photoList();
     if (path.startsWith(PHOTO_PREFIX)) return photo(path.substring(PHOTO_PREFIX.length()));
     if (path.equals("/api/weather")) return weather(query);
+    if (path.equals("/api/screen")) {
+      String state = query.get("state");
+      if (screen == null || !("off".equals(state) || "on".equals(state))) return json(400, "{\"error\":\"bad-state\"}");
+      screen.setDark("off".equals(state));
+      return json(200, "{\"screen\":" + Json.str(state) + "}");
+    }
     return json(404, NOT_FOUND);
   }
 

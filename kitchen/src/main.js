@@ -24,6 +24,10 @@ import { startSettings } from './ui/settings-view.js';
 import { startTimer } from './ui/timer-view.js';
 import { startShopping } from './ui/shopping-view.js';
 
+const MOON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<circle cx="12" cy="12" r="3.2"/>' +
@@ -57,6 +61,8 @@ export function mount(root) {
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<button id="timer" type="button" aria-label="טיימר"></button>' +
     '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות"></button>' +
+    `<button id="dark" class="side-magnet" type="button" aria-label="כיבוי מסך">${MOON_SVG}</button>` +
+    '<div id="blackout" hidden></div>' +
     '<div id="overlay" hidden></div>';
   const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
@@ -100,9 +106,24 @@ export function mount(root) {
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
   body.dataset.door = loadSettings().door;
   onSettingsChange((s) => { body.dataset.door = s.door; });
-  startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => idle.wake() });
+  startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => { screenOn(); idle.wake(); } });
   startShopping(root.querySelector('#shop'), root.querySelector('#overlay'), { recipes });
   const overlay = root.querySelector('#overlay');
+  // Screen off: black page + backlight off (kiosk /api/screen). Any touch, the end of night,
+  // or a finished timer turns it back on.
+  const blackout = root.querySelector('#blackout');
+  const screenOn = () => { if (blackout.hidden) return; blackout.hidden = true; apiFetch('/api/screen?state=on').catch(() => {}); };
+  root.querySelector('#dark').addEventListener('click', () => {
+    if (!overlay.hidden) return;
+    blackout.hidden = false;
+    apiFetch('/api/screen?state=off').catch(() => {});
+  });
+  let wasNight = body.classList.contains('night');
+  setInterval(() => {
+    const night = body.classList.contains('night');
+    if (wasNight && !night) screenOn(); // morning
+    wasNight = night;
+  }, 30 * 1000);
   // Night light: at night, tapping the clock fills the screen with a soft warm light until tapped.
   root.querySelector('#clock').addEventListener('click', () => {
     if (!body.classList.contains('night') || body.classList.contains('saver') || !overlay.hidden) return;
@@ -155,6 +176,14 @@ export function mount(root) {
   let swallowUntil = 0;
   const onStart = (e) => {
     lastTouchAt = Date.now();
+    if (!blackout.hidden) { // screen is off: this touch only turns it back on
+      screenOn();
+      idle.wake();
+      swallowUntil = Date.now() + 700;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (idle.touch(e) || Date.now() < swallowUntil) {
       swallowUntil = Date.now() + 700;
       e.preventDefault();

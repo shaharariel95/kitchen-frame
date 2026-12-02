@@ -43,6 +43,8 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 - Weather: swipe the magnets sideways for the next 24 hours; tap them for the next 7 days.
 - Recipes: swipe the card for another smoothie, tap an ingredient to tick it, `בואו נכין` for steps.
   Each morning (end of night mode) the ticks clear and the next smoothie comes up.
+- Moon magnet: turns the screen fully off (black + backlight off); any touch turns it on. It also
+  comes back on when night mode ends and when a timer finishes.
 - Photo: swipe to flip, tap for full-screen photos.
 - Timer magnet (above the gear): pick minutes; when time is up the screen wakes and beeps until `עצרו`.
   Recipe steps that mention minutes have a timer button.

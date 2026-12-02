@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
   private Button menuButton;
   private Thread bootanimThread;
   private final Handler handler = new Handler(Looper.getMainLooper());
+  private boolean screenDark; // UI thread only
   // Not cleared in onDestroy, so a navigation rebind that has started always finishes.
   private final Handler rebindHandler = new Handler(Looper.getMainLooper());
   private final int[] exitIds = new int[2];
@@ -461,7 +462,18 @@ public class MainActivity extends Activity {
             return System.currentTimeMillis();
           }
         });
-    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken);
+    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken).withScreen((dark) -> runOnUiThread(() -> {
+      // 0 = backlight off while the screen stays awake (touch still wakes the page); -1 = system default.
+      WindowManager.LayoutParams lp = getWindow().getAttributes();
+      lp.screenBrightness = dark ? 0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+      getWindow().setAttributes(lp);
+      Log.i(TAG, dark ? "Screen dark" : "Screen on");
+      // Android only goes down to its minimum brightness; switch this frame's backlight fully off
+      // as root once Android has applied the override. Turning back on needs nothing: removing the
+      // override makes Android write the normal brightness again.
+      screenDark = dark;
+      if (dark) handler.postDelayed(() -> { if (screenDark) runAsRoot("echo 0 > /sys/class/disp/disp/attr/lcdbl", () -> { }); }, 600);
+    }));
   }
 
   private WebResourceResponse apiResponse(Uri u, String path) {
