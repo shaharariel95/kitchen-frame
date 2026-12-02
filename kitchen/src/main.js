@@ -105,12 +105,21 @@ export function mount(root) {
   const overlay = root.querySelector('#overlay');
   // Night light: at night, tapping the clock fills the screen with a soft warm light until tapped.
   root.querySelector('#clock').addEventListener('click', () => {
-    if (!body.classList.contains('night') || !overlay.hidden) return;
+    if (!body.classList.contains('night') || body.classList.contains('saver') || !overlay.hidden) return;
     overlay.classList.add('light');
+    const clockEl = root.querySelector('#clock');
+    const fill = () => {
+      const l = overlay.querySelector('.nightlight');
+      if (l) l.innerHTML = `<span class="nl-time">${clockEl.firstChild ? clockEl.firstChild.textContent : ''}</span>` +
+        `<span class="nl-temp">${clockEl.dataset.temp || ''}</span>`;
+    };
     overlay.innerHTML = '<div class="nightlight"></div>';
+    fill();
+    const tick = setInterval(fill, 20 * 1000);
     overlay.hidden = false;
     overlay.addEventListener('click', function off() {
       overlay.removeEventListener('click', off);
+      clearInterval(tick);
       overlay.classList.remove('light');
       overlay.hidden = true;
       overlay.innerHTML = '';
@@ -127,11 +136,18 @@ export function mount(root) {
   const photoEl = root.querySelector('#photo');
   let down = null;
   photoEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  let tapOk = false;
   photoEl.addEventListener('pointerup', (e) => {
     const still = down && Math.abs(e.clientX - down.x) < 12 && Math.abs(e.clientY - down.y) < 12;
-    if (still && Date.now() - down.t >= 700) photos.togglePin(); // long-press: keep this photo
-    else if (still && root.querySelector('#overlay').hidden) idle.sleepNow();
+    tapOk = still && Date.now() - down.t < 700;
+    if (still && !tapOk) photos.togglePin(); // long-press: keep this photo
     down = null;
+  });
+  // The screensaver opens on the finished click, so the same tap can't also hit the big
+  // screensaver clock that appears under the finger.
+  photoEl.addEventListener('click', () => {
+    if (tapOk && root.querySelector('#overlay').hidden) idle.sleepNow();
+    tapOk = false;
   });
   setInterval(() => idle.tick(), 1000);
   // Capture phase: a touch that only wakes the screensaver never reaches the page,

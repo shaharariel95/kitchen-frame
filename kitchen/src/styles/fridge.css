@@ -559,3 +559,10 @@ body.saver #photo .caption {
 body.saver #photo .caption .ago { color: #fff; }
 body.saver.night #photo .caption { display: none; }
 #overlay { z-index: 5; }
+/* screensaver temperature: clear of the clock */
+body.saver #clock[data-temp]::after { margin-inline-start: 40px; }
+body.saver.night #clock[data-temp]::after { display: block; margin: 12px 0 0; font-size: .32em; }
+/* night light shows a soft time and temperature */
+.nightlight { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(120, 66, 20, .55); font-family: var(--font-ui); font-weight: 700; }
+.nl-time { font-size: 200px; line-height: 1; }
+.nl-temp { font-size: 64px; }
