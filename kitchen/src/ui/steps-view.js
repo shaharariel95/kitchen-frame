@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // Minutes mentioned in a step ("משרים 10 דקות") or null.
 export const minutes = (text) => { const m = /(\d+)\s*דק/.exec(text); return m ? Number(m[1]) : null; };
 
-export function openSteps(overlayEl, recipe) {
+export function openSteps(overlayEl, recipe, { portion = 1 } = {}) {
   let i = 0;
   const last = recipe.steps.length - 1;
 
@@ -19,7 +19,8 @@ export function openSteps(overlayEl, recipe) {
       '<div class="steps-card">' +
       `<button class="close" type="button">סגירה</button>` +
       `<p class="steps-title">${esc(recipe.title)}</p>` +
-      `<p class="steps-count">שלב ${i + 1} מתוך ${last + 1}</p>` +
+      `<p class="steps-count">שלב ${i + 1} מתוך ${last + 1}` +
+      (portion === 1 ? '' : `<span class="portion-note">${portion > 1 ? 'כמות כפולה' : 'חצי כמות'}</span>`) + '</p>' +
       `<p class="steps-text">${esc(recipe.steps[i])}</p>` +
       '<div class="steps-nav">' +
       `<button class="prev" type="button"${i === 0 ? ' disabled' : ''}>הקודם</button>` +

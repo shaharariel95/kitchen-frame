@@ -30,3 +30,50 @@ export function validateRecipes(list) {
   });
   return problems;
 }
+
+// ---------- portion size ----------
+// Amounts are free Hebrew text ("חצי כוס", "3 כפות", "1 קטן"). scaleAmount multiplies the ones it
+// understands and writes the result the way people say it; anything else gets a "×2" / "×½" mark.
+const UNITS = { 'כפית': 'כפיות', 'כף': 'כפות', 'כוס': 'כוסות' };
+const SINGULAR = { 'כפיות': 'כפית', 'כפות': 'כף', 'כוסות': 'כוס' };
+const WORDS = { 'חצי': 0.5, 'רבע': 0.25 };
+const factorMark = (f) => (f === 0.5 ? '×½' : `×${f}`);
+
+function parseAmount(text) {
+  const words = text.trim().split(/\s+/);
+  let qty = null;
+  if (/^\d+(\.\d+)?$/.test(words[0])) qty = Number(words.shift());
+  else if (WORDS[words[0]] !== undefined) qty = WORDS[words.shift()];
+  let unit = null;
+  if (words.length && (UNITS[words[0]] || SINGULAR[words[0]])) {
+    unit = SINGULAR[words[0]] || words[0];
+    words.shift();
+  }
+  if (qty === null && unit === null) return null;
+  return { qty: qty === null ? 1 : qty, unit, rest: words.join(' ') };
+}
+
+// "חצי כפית", "כף וחצי", "2 כפות", "1", "חצי"; null when there is no natural way to say it.
+function sayAmount(q, unit) {
+  const whole = Math.floor(q);
+  const half = q - whole === 0.5;
+  if (q !== whole && !half && q !== 0.25) return null;
+  if (unit) {
+    if (q === 0.25) return `רבע ${unit}`;
+    if (q === 0.5) return `חצי ${unit}`;
+    if (q === 1) return unit;
+    if (q === 1.5) return `${unit} וחצי`;
+    return `${whole} ${UNITS[unit]}${half ? ' וחצי' : ''}`;
+  }
+  if (q === 0.25) return 'רבע';
+  if (q === 0.5) return 'חצי';
+  return `${whole}${half ? ' וחצי' : ''}`;
+}
+
+export function scaleAmount(amount, factor) {
+  if (factor === 1 || /קורט/.test(amount)) return amount;
+  const p = parseAmount(amount);
+  const said = p && sayAmount(p.qty * factor, p.unit);
+  if (!said) return `${amount} ${factorMark(factor)}`;
+  return p.rest ? `${said} ${p.rest}` : said;
+}

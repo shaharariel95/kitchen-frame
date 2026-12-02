@@ -57,10 +57,10 @@ export function mount(root) {
     '<div id="weather"></div>' +
     '<div id="sticky" hidden></div>' +
     '<div id="recipe"></div>' +
-    '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
-    `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
-    '<button id="timer" type="button" aria-label="טיימר"></button>' +
-    '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות"></button>' +
+    '<div id="photo"><img class="backdrop" alt=""><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
+    `<button id="gear" class="side-magnet" type="button" aria-label="הגדרות" data-label="הגדרות">${GEAR_SVG}</button>` +
+    '<button id="timer" type="button" aria-label="טיימר" data-label="טיימר"></button>' +
+    '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות" data-label="קניות"></button>' +
     `<button id="dark" class="side-magnet" type="button" aria-label="כיבוי מסך">${MOON_SVG}</button>` +
     '<div id="blackout" hidden></div>' +
     '<div id="overlay" hidden></div>';
@@ -68,13 +68,13 @@ export function mount(root) {
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second
   const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
-  if (newDay) recipeView.next(); // booted on a new morning: next smoothie of the day
+  if (newDay) recipeView.newDay(); // booted on a new morning: normal portion, next smoothie
   const photoDeck = createPhotoDeck({ fetch: apiFetch, order: () => loadSettings().photoOrder });
   const photos = startPhotos(root.querySelector('#photo'), { deck: photoDeck, settings: loadSettings() });
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'), { photoCount: () => photoDeck.size() });
   // Each morning the ticks clear and the card moves on to the next smoothie.
   startClock(root.querySelector('#clock'), {
-    ticks, onNewDay: recipeView.next, forceNight: FORCE_NIGHT,
+    ticks, onNewDay: recipeView.newDay, forceNight: FORCE_NIGHT,
     // never reload in the middle of a timer or an open card
     canReload: () => root.querySelector('#overlay').hidden && !root.querySelector('#timer.running'),
   });

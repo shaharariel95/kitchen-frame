@@ -1,9 +1,16 @@
 import { itemName } from './shopping-view.js';
 import { attachSwipe } from '../swipe.js';
 import { openSteps } from './steps-view.js';
+import { scaleAmount } from '../recipes.js';
 
 const KEY = 'kitchen.recipe.v1';
 const FAV_KEY = 'kitchen.fav.v1';
+const PORTION_KEY = 'kitchen.portion.v1';
+const PORTIONS = [[0.5, '×½'], [1, '×1'], [2, '×2']];
+const LIST_TEXT = 'חסר? לרשימה';
+const CART_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6.2"/></svg>';
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3.2 5 6.6 5c2.1 0 3.7 1.2 4.6 2.6l.8 1.2.8-1.2C13.7 6.2 15.3 5 17.4 5 20.8 5 23 8.4 21.6 11.7 19.5 16.4 12 21 12 21z"/></svg>';
 const TAP_SLOP = 12; // px a finger may move and still count as a tap
 
@@ -32,8 +39,17 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
   let favs = [];
   try { favs = JSON.parse((storage && storage.getItem(FAV_KEY)) || '[]'); } catch (e) { favs = []; }
   if (!Array.isArray(favs)) favs = [];
+  let portion = 1;
+  try { portion = Number(storage && storage.getItem(PORTION_KEY)) || 1; } catch (e) { portion = 1; }
+  if (!PORTIONS.some(([f]) => f === portion)) portion = 1;
   let moved = false;
   let start = null;
+
+  function setPortion(f) {
+    portion = f;
+    try { if (storage) storage.setItem(PORTION_KEY, String(f)); } catch (e) { /* ignore */ }
+    render();
+  }
 
   function render() {
     const r = recipes[index];
@@ -41,14 +57,18 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
       const on = ticks.isTicked(r.id, n);
       return `<li data-i="${n}" class="${on ? 'on' : ''}" role="checkbox" aria-checked="${on}">` +
         `<span class="box">${on ? CHECK_SVG : ''}</span>` +
-        `<span class="name">${esc(g.name)}</span><span class="amount">${esc(g.amount)}</span></li>`;
+        `<span class="name">${esc(g.name)}</span><span class="amount">${esc(scaleAmount(g.amount, portion))}</span></li>`;
     }).join('');
-    const dots = recipes.map((_, n) => `<i class="${n === index ? 'cur' : ''}"></i>`).join('');
+    const dots = recipes.map((_, n) =>
+      `<button class="dot${n === index ? ' cur' : ''}" type="button" data-n="${n}" aria-label="מתכון ${n + 1}"><i></i></button>`).join('');
+    const sizes = PORTIONS.map(([f, label]) =>
+      `<button class="${f === portion ? 'on' : ''}" type="button" data-f="${f}">${label}</button>`).join('');
     el.innerHTML =
       '<div class="tape"></div>' +
       `<div class="head"><button class="fav${favs.includes(r.id) ? ' on' : ''}" type="button" aria-label="מועדף">${HEART_SVG}</button><h2>${esc(r.title)}</h2><button class="go" type="button">בואו נכין</button></div>` +
-      `<ul>${rows}</ul><div class="dots">${dots}</div>` +
-      '<button class="to-list" type="button">חסר משהו? לרשימה</button>';
+      `<ul>${rows}</ul>` +
+      `<div class="foot"><button class="to-list" type="button">${CART_SVG}<span>${LIST_TEXT}</span></button>` +
+      `<div class="dots">${dots}</div><div class="portion" dir="ltr" role="group" aria-label="כמות">${sizes}</div></div>`;
   }
 
   function go(delta) {
@@ -70,9 +90,9 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
       const r = recipes[index];
       const names = r.ingredients.filter((g, n) => !ticks.isTicked(r.id, n)).map((g) => itemName(g.name));
       document.dispatchEvent(new CustomEvent('kitchen-shop-add', { detail: names }));
-      const b = e.target.closest('.to-list');
-      b.textContent = names.length ? 'נוסף לרשימה' : 'הכול מסומן';
-      setTimeout(() => { if (b.isConnected) b.textContent = 'חסר משהו? לרשימה'; }, 2500);
+      const t = e.target.closest('.to-list').querySelector('span');
+      t.textContent = names.length ? 'נוסף לרשימה' : 'הכול מסומן';
+      setTimeout(() => { if (t.isConnected) t.textContent = LIST_TEXT; }, 2500);
       return;
     }
     if (e.target.closest('.fav')) {
@@ -82,10 +102,12 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
       render();
       return;
     }
-    const dot = e.target.closest('.dots i');
-    if (dot) { go([...dot.parentNode.children].indexOf(dot) - index); return; }
+    const dot = e.target.closest('.dot');
+    if (dot) { if (!moved) go(Number(dot.dataset.n) - index); return; }
+    const size = e.target.closest('.portion button');
+    if (size) { if (!moved) setPortion(Number(size.dataset.f)); return; }
     if (e.target.closest('.go')) {
-      openSteps(overlayEl, recipes[index]);
+      openSteps(overlayEl, recipes[index], { portion });
       return;
     }
     const li = e.target.closest('li');
@@ -103,5 +125,11 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     const after = fav.find((i) => i > index);
     go((after === undefined ? fav[0] : after) - index);
   }
-  return { redraw: render, next: nextOfDay, current: () => recipes[index] };
+  // Each morning: back to a normal portion and on to the next smoothie.
+  function newDay() {
+    portion = 1;
+    try { if (storage) storage.removeItem(PORTION_KEY); } catch (e) { /* ignore */ }
+    nextOfDay();
+  }
+  return { redraw: render, next: nextOfDay, newDay, current: () => recipes[index] };
 }
