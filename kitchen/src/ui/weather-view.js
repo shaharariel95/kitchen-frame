@@ -1,4 +1,4 @@
-import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert } from '../weather.js';
+import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert, rangeLabel } from '../weather.js';
 import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION, BIRTHDAY } from '../config.js';
 import { isClockValid, formatHebrewCalendar, birthdayToday } from '../time.js';
@@ -7,21 +7,27 @@ import { holidayNote } from '../holidays.js';
 const REFRESH_MS = 10 * 60 * 1000;
 const RETRY_FIRST_MS = 15 * 1000;
 const RETRY_MAX_MS = 10 * 60 * 1000;
-const MAGNETS = 7; // six visible, the seventh peeking at the edge
+const MAGNETS = 5; // the next hours: exactly five whole magnets in the row ("now" has its own)
 const BIRTH = new Date(BIRTHDAY[0], BIRTHDAY[1] - 1, BIRTHDAY[2]);
-const HOURS = 24; // the row scrolls sideways through the next day
+const HOURS = 25; // now + the row, which scrolls sideways through the next 24 hours
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
 function placeholders() {
-  return Array.from({ length: MAGNETS }, (_, i) =>
-    `<div class="magnet${i === 0 ? ' now' : ''}"><span>\u2014</span><b>\u2014</b></div>`).join('');
+  return Array.from({ length: MAGNETS }, () => '<div class="magnet"><span>—</span><b>—</b></div>').join('');
 }
 
-// The next two days as big magnets: always tomorrow and the day after (also in the evening).
+// The big "now" magnet beside the clock: no water level (blue on yellow turns khaki), the rain
+// chance written out from 30%, and the storm ring.
+function nowHtml(h) {
+  if (!h) return '<span>עכשיו</span><b>—</b>';
+  return `<span>עכשיו</span>${iconFor(h.code, h.isDay)}<b>${h.temp}°</b>${h.pop >= 30 ? `<i class="pop">גשם ${h.pop}%</i>` : ''}`;
+}
+
+// Tomorrow as a big magnet (also in the evening).
 const SHORT_DAY = (label) => label.replace(/^יום /, '');
 function dayMagnetsHtml(days) {
-  return days.slice(1, 3).map((d, k) => {
+  return days.slice(1, 2).map((d, k) => {
     const level = d.pop !== null && d.pop >= 10 ? `<i class="level" style="height:${Math.min(100, d.pop)}%"></i>` : '';
     const name = k === 0 ? 'מחר' : SHORT_DAY(d.label);
     const date = k === 0 ? `${SHORT_DAY(d.weekday)}, ${d.date}` : d.date;
@@ -36,16 +42,20 @@ function dayMagnetsHtml(days) {
 // Sunrise/sunset markers sit between the hours they fall in and don't count as magnets.
 function magnetsHtml(hours, events = []) {
   const items = [];
+  // An event in the current hour sits at the start of the row (the "now" magnet is elsewhere).
+  for (const e of events) if (e.after === -1) items.push(sunMark(e));
   hours.forEach((h, i) => {
     const level = h.pop >= 10 ? `<i class="level" style="height:${Math.min(100, h.pop)}%"></i>` : '';
-    items.push(`<div class="magnet${i === 0 ? ' now' : ''}${h.storm ? ' storm' : ''}">${level}<span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b><i class="pop">${h.pop >= 30 ? `${h.pop}%` : '\u00a0'}</i></div>`);
+    items.push(`<div class="magnet${h.storm ? ' storm' : ''}">${level}<span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b><i class="pop">${h.pop >= 30 ? `${h.pop}%` : '\u00a0'}</i></div>`);
     for (const e of events) {
-      if (e.after === i) items.push(`<div class="sun-mark ${e.type}">${SUN_SMALL_SVG}<span>${e.type === 'sunset' ? 'שקיעה' : 'זריחה'}</span><b>${e.label}</b></div>`);
+      if (e.after === i) items.push(sunMark(e));
     }
   });
   for (let n = hours.length; n < MAGNETS; n++) items.push('<div class="magnet"><span>\u2014</span><b>\u2014</b></div>');
   return items.join('');
 }
+
+const sunMark = (e) => `<div class="sun-mark ${e.type}">${SUN_SMALL_SVG}<span>${e.type === 'sunset' ? 'שקיעה' : 'זריחה'}</span><b>${e.label}</b></div>`;
 
 // "הכי טוב לצאת: 10:00–13:00" ("עכשיו" when the stretch starts in the current hour), or ''.
 function bestText(forecast, t) {
@@ -84,7 +94,7 @@ function openDays(overlayEl, days) {
 // Renders the hourly magnets into `el`, the storm/rain note into `stickyEl`, the next two days into
 // `daysEl` and everything else (holiday, best time out, hint, birthday) into `dayEl`; refreshes every 10 min.
 export function startWeather(el, stickyEl, {
-  fetch = window.fetch.bind(window), now = () => new Date(), overlayEl = null, daysEl = null, dayEl = null, birth = BIRTH,
+  fetch = window.fetch.bind(window), now = () => new Date(), overlayEl = null, daysEl = null, dayEl = null, nowEl = null, birth = BIRTH,
 } = {}) {
   let timer = null;
   let stopped = false;
@@ -119,6 +129,7 @@ export function startWeather(el, stickyEl, {
     lastStale = stale;
     if (!last || !isClockValid(t)) { // nothing yet, or the 1970 clock before network time
       el.innerHTML = `<div class="magnets">${placeholders()}</div>`;
+      if (nowEl) { nowEl.innerHTML = nowHtml(null); nowEl.classList.remove('storm'); }
       hideAll();
       if (isClockValid(t)) dayNote(t, null, null); // the holiday and the birthday need no weather
       else if (dayEl) dayEl.hidden = true;
@@ -126,11 +137,8 @@ export function startWeather(el, stickyEl, {
     }
     const hours = hoursFrom(last.forecast, t, HOURS);
     const days = daysFrom(last.forecast, t);
-    // In the evening the label looks ahead to tomorrow.
-    const evening = t.getHours() >= 17 && days[1];
-    const d = evening ? days[1] : days[0];
-    const rangeText = d && d.min !== null && d.max !== null
-      ? `${evening ? 'מחר' : 'היום'} ${Math.round(d.min)}°–${Math.round(d.max)}°${evening && d.pop >= 50 ? `, גשם ${d.pop}%` : ''}` : '';
+    // By day today's range; in the evening tonight's low (tomorrow has its own magnet).
+    const rangeText = rangeLabel(last.forecast, t);
     const range = `<span class="range">${rangeText}</span>`;
     summaryText = rangeText;
     // The screensaver clock shows the current temperature next to it.
@@ -140,7 +148,12 @@ export function startWeather(el, stickyEl, {
     // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
     const prev = el.querySelector('.magnets');
     const keep = prev && Date.now() - scrolledAt < 30000 ? prev.scrollLeft : 0;
-    el.innerHTML = `<div class="magnets">${hours.length ? magnetsHtml(hours, sunEvents(last.forecast, t, hours)) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
+    if (nowEl) {
+      nowEl.innerHTML = nowHtml(hours[0]);
+      nowEl.classList.toggle('storm', !!(hours[0] && hours[0].storm));
+    }
+    const events = sunEvents(last.forecast, t, hours).map((e) => ({ ...e, after: e.after - 1 }));
+    el.innerHTML = `<div class="magnets">${hours.length > 1 ? magnetsHtml(hours.slice(1), events) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
     const row = el.querySelector('.magnets');
     row.scrollLeft = keep;
     row.addEventListener('scroll', () => { scrolledAt = Date.now(); }, { passive: true });
@@ -213,6 +226,7 @@ export function startWeather(el, stickyEl, {
     };
     el.addEventListener('click', open);
     if (daysEl) daysEl.addEventListener('click', open);
+    if (nowEl) nowEl.addEventListener('click', open);
   }
 
   render(false);

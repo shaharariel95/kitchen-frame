@@ -20,7 +20,7 @@
   --font-ui: 'Fredoka', sans-serif;
   --font-hand: 'Playpen Sans Hebrew', 'Fredoka', sans-serif;
 
-  --fs-clock: 144px;
+  --fs-clock: 114px; /* 124px would touch the "now" magnet on wide times like 20:00 */
   --fs-date: 30px;
   --fs-temp: 28px;
   --fs-recipe-title: 38px;

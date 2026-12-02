@@ -111,10 +111,10 @@ describe('fetchWeather', () => {
 
 describe('weather view', () => {
   const setup = () => {
-    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div>';
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div>';
     return [document.getElementById('weather'), document.getElementById('sticky'), document.getElementById('days'), document.getElementById('daynote')];
   };
-  const opts = (o) => ({ ...o, daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote') });
+  const opts = (o) => ({ ...o, daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now') });
   const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
 
   it('503 shows placeholders and schedules a retry', async () => {
@@ -125,7 +125,7 @@ describe('weather view', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
     const magnets = el.querySelectorAll('.magnet');
-    expect(magnets).toHaveLength(7);
+    expect(magnets).toHaveLength(5);
     expect([...magnets].every((m) => m.textContent.includes('—'))).toBe(true);
     expect(sticky.hidden).toBe(true);
     expect(document.getElementById('days').hidden).toBe(true);
@@ -163,9 +163,11 @@ describe('weather view', () => {
     await vi.advanceTimersByTimeAsync(0);
     const magnets = el.querySelectorAll('.magnet');
     expect(magnets).toHaveLength(24);
-    expect(magnets[0].classList.contains('now')).toBe(true);
-    expect(magnets[0].textContent).toContain('עכשיו');
-    expect(magnets[0].querySelector('svg')).not.toBeNull();
+    const nowEl = document.getElementById('now');
+    expect(nowEl.textContent).toContain('עכשיו');
+    expect(nowEl.querySelector('svg')).not.toBeNull();
+    expect(nowEl.querySelector('.level')).toBeNull(); // no water level on yellow
+    expect(magnets[0].querySelector('span').textContent).toBe('15'); // the row starts at the next hour
     expect(el.textContent).not.toContain('עודכן');
     await vi.advanceTimersByTimeAsync(600000);
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -223,7 +225,7 @@ describe('weather view', () => {
     w2.stop();
   });
 
-  it('a storm takes the top note, orange, with the gusts and rings on its hours; two day magnets', async () => {
+  it('a storm takes the weather note, orange, with the gusts and rings on its hours; one day magnet', async () => {
     vi.useFakeTimers();
     const [el, sticky, days] = setup();
     const f = dryForecast();
@@ -241,13 +243,37 @@ describe('weather view', () => {
     expect([...el.querySelectorAll('.magnet.storm')].map((m) => m.querySelector('span').textContent)).toEqual(['17', '18']);
     const dm = days.querySelectorAll('.day-magnet');
     expect(days.hidden).toBe(false);
-    expect(dm).toHaveLength(2);
+    expect(dm).toHaveLength(1);
     expect(dm[0].querySelector('.dm-name').textContent).toBe('מחר');
     expect(dm[0].querySelector('.dm-date').textContent).toBe('חמישי, 3 בדצמבר');
     expect(dm[0].querySelector('.dm-rain').textContent).toBe('גשם 60%');
-    expect(dm[1].querySelector('.dm-name').textContent).toBe('שישי');
-    expect(dm[1].querySelector('.dm-rain').textContent).toBe('יבש');
+    expect(document.getElementById('now').classList.contains('storm')).toBe(false);
     w.stop();
+  });
+
+  it('the label under the hours: the low tonight in the evening, kept on a failure, absent on the 1970 clock', async () => {
+    vi.useFakeTimers();
+    const [el, sticky] = setup();
+    let nowMs = at(2, 20, 10).getTime();
+    const fetch = sequence(() => resp(200, { ...fixture, stale: false, fetchedAt: nowMs }), () => resp(503, {}));
+    const w = startWeather(el, sticky, opts({ fetch, now: () => new Date(nowMs) }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el.querySelector('.range').textContent).toMatch(/^הלילה עד \d+°$/);
+    expect(el.textContent).not.toContain('מחר');
+    const label = el.querySelector('.range').textContent;
+    nowMs += 600000;
+    await vi.advanceTimersByTimeAsync(600000); // ?fake=down after a good fetch: the last good data stays
+    expect(el.querySelector('.range').textContent).toBe(label);
+    w.stop();
+
+    const [el2, sticky2] = setup();
+    const w2 = startWeather(el2, sticky2, opts({ fetch: vi.fn(async () => good()), now: () => new Date(0) }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(el2.querySelector('.range')).toBeNull();
+    expect(document.getElementById('days').hidden).toBe(true);
+    expect(document.getElementById('daynote').hidden).toBe(true);
+    expect(document.getElementById('now').textContent).toBe('עכשיו—');
+    w2.stop();
   });
 
   it('stale data shows updated-ago', async () => {
@@ -289,7 +315,7 @@ describe('weather view', () => {
       const fetch = vi.fn(async () => resp(200, bad));
       const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
       await vi.advanceTimersByTimeAsync(0);
-      expect(el.querySelectorAll('.magnet')).toHaveLength(7);
+      expect(el.querySelectorAll('.magnet')).toHaveLength(5);
       expect(el.textContent).toContain('—');
       await vi.advanceTimersByTimeAsync(15000);
       expect(fetch).toHaveBeenCalledTimes(2);

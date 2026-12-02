@@ -209,3 +209,23 @@ export function bestTimeOut(forecast, now) {
   const s = parseLocal(h.time[best[0]]);
   return { start: s, end: new Date(s.getTime() + (best[1] - best[0]) * 3600000) };
 }
+
+// The label under the hours. By day today's range ("היום 13°–17°"); in the evening (from 17:00) and
+// before 05:00, tonight's low from the hourly data until 06:00 ("הלילה עד 11°"). '' without data.
+export function rangeLabel(forecast, now) {
+  const hour = now.getHours();
+  if (hour >= 17 || hour < 5) {
+    const h = forecast && forecast.hourly;
+    const start = h ? currentIndex(h.time, now) : -1;
+    if (start < 0) return '';
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (hour >= 17 ? 1 : 0), 6);
+    let low = null;
+    for (let i = start; i < h.time.length && parseLocal(h.time[i]) <= end; i++) {
+      const v = h.temperature_2m[i];
+      if (typeof v === 'number' && (low === null || v < low)) low = v;
+    }
+    return low === null ? '' : `הלילה עד ${Math.round(low)}°`;
+  }
+  const d = daysFrom(forecast, now)[0];
+  return d && d.min !== null && d.max !== null ? `היום ${Math.round(d.min)}°–${Math.round(d.max)}°` : '';
+}

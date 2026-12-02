@@ -56,6 +56,7 @@ export function mount(root) {
   root.innerHTML =
     '<div class="handle"></div>' +
     '<div id="clock"></div>' +
+    '<div id="now" role="button" aria-label="התחזית לימים הקרובים"></div>' +
     '<div id="weather"></div>' +
     '<div id="sticky" hidden></div>' +
     '<div id="days" hidden></div>' +
@@ -69,7 +70,7 @@ export function mount(root) {
     '<div id="blackout" hidden></div>' +
     '<div id="overlay" hidden></div>';
   const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), {
-    fetch: apiFetch, overlayEl: root.querySelector('#overlay'), daysEl: root.querySelector('#days'), dayEl: root.querySelector('#daynote'),
+    fetch: apiFetch, overlayEl: root.querySelector('#overlay'), daysEl: root.querySelector('#days'), dayEl: root.querySelector('#daynote'), nowEl: root.querySelector('#now'),
   });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second

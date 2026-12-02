@@ -40,19 +40,32 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 
 ## Using it
 
-- Weather: swipe the magnets sideways for the next 24 hours; tap them for the next 7 days.
-- Recipes: swipe the card for another smoothie, tap an ingredient to tick it, `בואו נכין` for steps.
-  Each morning (end of night mode) the ticks clear and the next smoothie comes up.
+- Weather: the big yellow magnet beside the clock is now; swipe the hour magnets sideways for the
+  next 24 hours. Tap now, the hours or the מחר magnet for the next 7 days.
+- Recipes: the red שייק magnet opens the recipe card. Swipe it for another smoothie, tap an
+  ingredient to tick it (the magnet shows "2/5"), `בואו נכין` for steps (סגירה there goes back to
+  the card). Each morning (end of night mode) the ticks clear and the next smoothie comes up.
 - Moon magnet: turns the screen fully off (black + backlight off); any touch turns it on. It also
   comes back on when night mode ends and when a timer finishes.
-- Photo: swipe to flip, tap for full-screen photos.
-- Timer magnet (above the gear): pick minutes; when time is up the screen wakes and beeps until `עצרו`.
-  Recipe steps that mention minutes have a timer button.
-- Baby magnet: time since the last meal; tap to stamp a meal or a diaper change.
+- Photo: swipe to flip, tap for full-screen photos, long-press to keep one, heart for a favourite.
+- Timer magnet: pick a name and minutes; two can run. When time is up the screen wakes and beeps
+  until `עצרו`. Recipe steps that mention minutes have a timer button.
 - Cart magnet: tap items to put them on the shopping list (red); the badge shows how many.
-- Under the magnets: today's low–high and the Hebrew date. The sticky note shows rain, or a
-  dressing hint (cold, hot, strong sun). The days card also shows sunrise, sunset and high UV.
-- Any card left open closes itself after 2 quiet minutes (not the timer alarm).
+- Under the hours: today's low–high (in the evening, tonight's low) and the Hebrew date.
+- Notes beside מחר: the top one warns of a storm or rain; the one under it shows a holiday or
+  Hanukkah candle, the best time to go out, a dressing hint or the birthday.
+- Any card left open closes itself after 2 quiet minutes (the recipe after 10; never the timer alarm).
+
+## What the colours mean
+
+| Colour | Meaning | At night |
+|---|---|---|
+| Yellow magnet | Now (beside the clock) | Darker yellow |
+| Blue fill in a magnet | Rain chance: it fills up to the chance | Deep blue fill |
+| Orange ring around a magnet | A storm hour (thunder, or gusts of 50 km/h or more) | Darker orange ring |
+| Orange note | Storm warning, with the strongest gusts | Dark note with an orange band and orange writing |
+| Yellow note | Rain, a holiday, the best time out, a hint | Dark note with a yellow band and yellow writing |
+| Peach magnet in the hours | Sunrise or sunset | Plum magnet with peach writing |
 
 ## Settings
 
