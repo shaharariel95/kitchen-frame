@@ -57,8 +57,11 @@ function parseAmount(text) {
 function sayAmount(q, unit) {
   const whole = Math.floor(q);
   const half = q - whole === 0.5;
-  if (q !== whole && !half && q !== 0.25) return null;
+  if (q !== whole && !half && q !== 0.25 && !(q === 0.125 && unit === 'כוס')) return null;
   if (unit) {
+    // Below half a cup or a spoon, say it in the smaller unit: ⅛ כוס = 2 כפות, ½ כף = כפית וחצי.
+    if (unit === 'כוס' && q === 0.125) return '2 כפות';
+    if (unit === 'כף' && q === 0.5) return 'כפית וחצי';
     if (q === 0.25) return `רבע ${unit}`;
     if (q === 0.5) return `חצי ${unit}`;
     if (q === 1) return unit;
@@ -76,4 +79,22 @@ export function scaleAmount(amount, factor) {
   const said = p && sayAmount(p.qty * factor, p.unit);
   if (!said) return `${amount} ${factorMark(factor)}`;
   return p.rest ? `${said} ${p.rest}` : said;
+}
+
+// Amounts inside step text ("מוסיפים חצי כוס מים"): a number or חצי/רבע before a unit, or a bare
+// unit word on its own. A unit with a prefix letter ("בכפית" = with a spoon) is a utensil and stays.
+const STEP_AMOUNT = /(?<![א-ת\w])(?:(?:\d+(?:\.\d+)?|חצי|רבע)\s+)?(?:כפיות|כפית|כפות|כף|כוסות|כוס)(?![א-ת\w])/g;
+
+// The step split into parts; `scaled` parts are amounts rewritten for the portion.
+export function scaleStep(text, factor) {
+  if (factor === 1) return [{ text, scaled: false }];
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(STEP_AMOUNT)) {
+    if (m.index > at) parts.push({ text: text.slice(at, m.index), scaled: false });
+    parts.push({ text: scaleAmount(m[0], factor), scaled: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), scaled: false });
+  return parts;
 }

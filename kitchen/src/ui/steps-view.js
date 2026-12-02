@@ -1,3 +1,5 @@
+import { scaleStep } from '../recipes.js';
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Full-screen step-by-step view in `overlayEl`. Tapping the dimmed background does nothing on purpose
@@ -21,7 +23,7 @@ export function openSteps(overlayEl, recipe, { portion = 1 } = {}) {
       `<p class="steps-title">${esc(recipe.title)}</p>` +
       `<p class="steps-count">שלב ${i + 1} מתוך ${last + 1}` +
       (portion === 1 ? '' : `<span class="portion-note">${portion > 1 ? 'כמות כפולה' : 'חצי כמות'}</span>`) + '</p>' +
-      `<p class="steps-text">${esc(recipe.steps[i])}</p>` +
+      `<p class="steps-text"><span>${scaleStep(recipe.steps[i], portion).map((p) => (p.scaled ? `<span class="scaled">${esc(p.text)}</span>` : esc(p.text))).join('')}</span></p>` +
       '<div class="steps-nav">' +
       `<button class="prev" type="button"${i === 0 ? ' disabled' : ''}>הקודם</button>` +
       (minutes(recipe.steps[i]) ? `<button class="prev timer-go" type="button">טיימר ${minutes(recipe.steps[i])} דק׳</button>` : '') +
