@@ -1,5 +1,6 @@
 import { photoUrl } from '../photos.js';
 import { onSettingsChange } from '../settings.js';
+import { relAge, isClockValid } from '../time.js';
 import { attachSwipe } from '../swipe.js';
 
 const EMPTY_RETRY_MS = 15 * 1000;
@@ -22,6 +23,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   let epoch = 0; // bumped by a swipe so a rescan already in flight does not advance again
   let token = 0; // identifies the photo currently being shown
   let errors = 0; // consecutive photos that failed to load
+  let pinned = false; // a long-press keeps the current photo on screen
 
   function clearFrame() {
     clearTimeout(cleanup);
@@ -46,7 +48,10 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       if (mine !== token) return;
       errors = 0;
       img.classList.add('in');
-      caption.textContent = item.taken > 0 ? DATE_FORMAT.format(new Date(item.taken)) : '';
+      const t = new Date();
+      caption.innerHTML = item.taken > 0
+        ? `${DATE_FORMAT.format(new Date(item.taken))}${isClockValid(t) ? `<span class="ago">${relAge(item.taken, t)}</span>` : ''}`
+        : '';
       clearTimeout(cleanup);
       cleanup = setTimeout(() => {
         frame.querySelectorAll('img').forEach((n) => { if (n !== img && (n.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING)) n.remove(); });
@@ -80,7 +85,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
         console.warn('photos: rescan failed, keeping the current deck', e);
       }
       if (stopped || mine !== epoch) return;
-      if (!first) { errors = 0; deck.next(); }
+      if (!first && !pinned) { errors = 0; deck.next(); }
       show(deck.current());
       if (deck.size() === 0) delay = Math.min(delay, EMPTY_RETRY_MS);
     } catch (e) {
@@ -103,6 +108,11 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
 
   tick(true);
   return {
+    togglePin() {
+      pinned = !pinned;
+      el.classList.toggle('pinned', pinned);
+      return pinned;
+    },
     stop() {
       stopped = true;
       clearTimeout(timer);

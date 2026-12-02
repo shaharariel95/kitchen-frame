@@ -3,10 +3,12 @@ import { loadSettings, saveSettings } from '../settings.js';
 const SAVER_CHOICES = [5, 10, 15, 30, 60];
 const PHOTO_CHOICES = [1, 2, 5, 10, 30];
 const STEP_MIN = 15;
+const DOORS = { mint: 'מנטה', sky: 'תכלת', rose: 'ורוד', sand: 'חול' };
 
 // Next/previous value in a choice list (clamped at the ends).
-function stepChoice(list, value, dir) {
+function stepChoice(list, value, dir, wrap = false) {
   let i = list.indexOf(value);
+  if (wrap && i >= 0) return list[(i + dir + list.length) % list.length];
   if (i < 0) i = list.findIndex((v) => v >= value);
   if (i < 0) i = list.length - 1;
   return list[Math.max(0, Math.min(list.length - 1, i + dir))];
@@ -24,18 +26,22 @@ const ROWS = [
   { key: 'photoMin', label: 'תמונה חדשה כל', show: (v) => `${v} דק׳`, step: (v, d) => stepChoice(PHOTO_CHOICES, v, d) },
   { key: 'nightStart', label: 'מצב לילה מ־', show: (v) => v, step: stepTime },
   { key: 'nightEnd', label: 'עד', show: (v) => v, step: stepTime },
+  { key: 'photoOrder', label: 'סדר התמונות', show: (v) => (v === 'date' ? 'מהחדשה' : 'מעורבב'), step: (v) => (v === 'date' ? 'shuffle' : 'date') },
+  { key: 'door', label: 'צבע הדלת', show: (v) => DOORS[v], step: (v, d) => stepChoice(Object.keys(DOORS), v, d, true) },
 ];
 
 // Gear magnet opens the settings card in overlayEl. Only one overlay at a time:
 // the gear does nothing while another overlay (e.g. the recipe steps) is open.
-export function startSettings(gearEl, overlayEl, { load = loadSettings, save = saveSettings } = {}) {
+export function startSettings(gearEl, overlayEl, { load = loadSettings, save = saveSettings, photoCount = () => null } = {}) {
   function open() {
     if (!overlayEl.hidden) return;
     const draft = load();
     const close = () => { overlayEl.hidden = true; overlayEl.innerHTML = ''; };
     const render = () => {
       overlayEl.innerHTML =
-        '<div class="steps-card settings-card"><p class="steps-title">הגדרות</p><div class="settings-rows">' +
+        '<div class="steps-card settings-card"><p class="steps-title">הגדרות</p>' +
+        (photoCount() ? `<p class="steps-count">${photoCount()} תמונות במסגרת</p>` : '') +
+        '<div class="settings-rows">' +
         ROWS.map((r) =>
           `<div class="settings-row" data-key="${r.key}"><span class="settings-label">${r.label}</span>` +
           '<button class="minus" type="button" aria-label="פחות">−</button>' +

@@ -100,6 +100,7 @@ export function daysFrom(forecast, now) {
     out.push({
       label: n === 0 ? 'היום' : n === 1 ? 'מחר' : WEEKDAY.format(date),
       date: DAY_MONTH.format(date),
+      dow: date.getDay(),
       code: pick(d.weather_code, i),
       max: pick(d.temperature_2m_max, i),
       min: pick(d.temperature_2m_min, i),

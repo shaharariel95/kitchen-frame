@@ -11,7 +11,15 @@ function shuffle(items, random) {
   return a;
 }
 
-export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Math.random } = {}) {
+const onThisDay = (taken, now) => {
+  if (!(taken > 0)) return false;
+  const d = new Date(taken);
+  return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() < now.getFullYear();
+};
+
+// order(): 'shuffle' (default) or 'date' (newest first). In shuffle, photos taken on this day in
+// earlier years come first when the deck is first filled.
+export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Math.random, order: orderMode = () => 'shuffle', now = () => new Date() } = {}) {
   let order = []; // photo ids, in play order
   const info = new Map(); // id -> { mtime, taken }
   let index = 0;
@@ -29,7 +37,15 @@ export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Ma
     const currentId = order[index];
     const kept = order.filter((id) => listed.has(id));
     const added = shuffle([...listed.keys()].filter((id) => !order.includes(id)), random);
+    const wasEmpty = order.length === 0;
     order = kept.concat(added);
+    const when = (id) => listed.get(id).taken || listed.get(id).mtime || 0;
+    if (orderMode() === 'date') {
+      order.sort((a, b) => when(b) - when(a));
+    } else if (wasEmpty) {
+      const t = now();
+      order = order.filter((id) => onThisDay(listed.get(id).taken, t)).concat(order.filter((id) => !onThisDay(listed.get(id).taken, t)));
+    }
     info.clear();
     for (const [id, v] of listed) info.set(id, v);
     const at = order.indexOf(currentId);

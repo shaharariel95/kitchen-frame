@@ -15,6 +15,7 @@ import { createPhotoDeck } from './photos.js';
 import { startPhotos } from './ui/photo-view.js';
 import { loadSettings, onSettingsChange } from './settings.js';
 import { createIdle } from './idle.js';
+import { isClockValid, isNight } from './time.js';
 import { startClock } from './ui/clock-view.js';
 import recipes from './recipes.js';
 import { createTicks } from './ticks.js';
@@ -57,24 +58,48 @@ export function mount(root) {
     '<button id="timer" type="button" aria-label="טיימר"></button>' +
     '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות"></button>' +
     '<div id="overlay" hidden></div>';
-  startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
+  const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second
   const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
   if (newDay) recipeView.next(); // booted on a new morning: next smoothie of the day
-  startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
-  startSettings(root.querySelector('#gear'), root.querySelector('#overlay'));
+  const photoDeck = createPhotoDeck({ fetch: apiFetch, order: () => loadSettings().photoOrder });
+  const photos = startPhotos(root.querySelector('#photo'), { deck: photoDeck, settings: loadSettings() });
+  startSettings(root.querySelector('#gear'), root.querySelector('#overlay'), { photoCount: () => photoDeck.size() });
   // Each morning the ticks clear and the card moves on to the next smoothie.
-  startClock(root.querySelector('#clock'), { ticks, onNewDay: recipeView.next, forceNight: FORCE_NIGHT });
+  startClock(root.querySelector('#clock'), {
+    ticks, onNewDay: recipeView.next, forceNight: FORCE_NIGHT,
+    // never reload in the middle of a timer or an open card
+    canReload: () => root.querySelector('#overlay').hidden && !root.querySelector('#timer.running'),
+  });
 
   const body = document.body;
+  // First wake of the morning: a short "good morning" card with the day and the smoothie of the day.
+  function greetMorning() {
+    const t = new Date();
+    const s = loadSettings();
+    if (!isClockValid(t) || isNight(t, s.nightStart, s.nightEnd) || t.getHours() >= 11) return;
+    const day = t.toDateString();
+    try { if (localStorage.getItem('kitchen.greet.v1') === day) return; localStorage.setItem('kitchen.greet.v1', day); } catch (e) { return; }
+    const ov = root.querySelector('#overlay');
+    if (!ov.hidden) return;
+    const r = recipeView.current();
+    ov.innerHTML = '<div class="steps-card greet-card"><p class="greet-hello">בוקר טוב!</p>' +
+      `<p class="greet-line">${weather.summary()}</p>` +
+      `<p class="greet-line">השייק של היום: ${r ? r.title : ''}</p>` +
+      '<div class="steps-nav"><button class="next ok" type="button">יאללה</button></div></div>';
+    ov.querySelector('.ok').addEventListener('click', () => { ov.hidden = true; ov.innerHTML = ''; });
+    ov.hidden = false;
+  }
   let lastTouchAt = Date.now();
   const idle = createIdle({
     delayMs: saverMs(loadSettings()),
     onSleep: () => body.classList.add('saver'),
-    onWake: () => body.classList.remove('saver'),
+    onWake: () => { body.classList.remove('saver'); greetMorning(); },
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
+  body.dataset.door = loadSettings().door;
+  onSettingsChange((s) => { body.dataset.door = s.door; });
   startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => idle.wake() });
   startShopping(root.querySelector('#shop'), root.querySelector('#overlay'), { recipes });
   const overlay = root.querySelector('#overlay');
@@ -103,8 +128,9 @@ export function mount(root) {
   let down = null;
   photoEl.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
   photoEl.addEventListener('pointerup', (e) => {
-    if (down && Math.abs(e.clientX - down.x) < 12 && Math.abs(e.clientY - down.y) < 12 && Date.now() - down.t < 600
-        && root.querySelector('#overlay').hidden) idle.sleepNow();
+    const still = down && Math.abs(e.clientX - down.x) < 12 && Math.abs(e.clientY - down.y) < 12;
+    if (still && Date.now() - down.t >= 700) photos.togglePin(); // long-press: keep this photo
+    else if (still && root.querySelector('#overlay').hidden) idle.sleepNow();
     down = null;
   });
   setInterval(() => idle.tick(), 1000);

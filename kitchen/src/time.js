@@ -33,6 +33,18 @@ export function serviceDay(date, nightEnd) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
+// How long ago, in plain Hebrew: "היום", "לפני 3 ימים", "לפני חודשיים", "לפני שנה".
+export function relAge(then, now) {
+  const days = Math.floor((now - then) / 86400000);
+  if (days < 1) return 'היום';
+  if (days === 1) return 'אתמול';
+  if (days < 30) return `לפני ${days} ימים`;
+  const months = Math.floor(days / 30.44);
+  if (months < 12) return months === 1 ? 'לפני חודש' : months === 2 ? 'לפני חודשיים' : `לפני ${months} חודשים`;
+  const years = Math.floor(days / 365.25);
+  return years === 1 ? 'לפני שנה' : years === 2 ? 'לפני שנתיים' : `לפני ${years} שנים`;
+}
+
 // Hebrew calendar date with Hebrew numerals, e.g. "י״א בכסלו". Empty string if unsupported.
 const HE_UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
 const HE_TENS = ['', 'י', 'כ', 'ל'];

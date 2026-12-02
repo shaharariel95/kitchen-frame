@@ -114,7 +114,7 @@ describe('photos view', () => {
     await flush();
     const img = await loadImg(el);
     expect(img.getAttribute('src')).toBe('/api/photo/' + 'a'.repeat(16));
-    expect(el.querySelector('.caption').textContent).toBe('2 בדצמבר 2026');
+    expect(el.querySelector('.caption').firstChild.textContent).toBe('2 בדצמבר 2026');
     ctl.stop();
   });
 

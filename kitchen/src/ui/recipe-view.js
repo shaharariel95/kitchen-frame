@@ -3,6 +3,8 @@ import { attachSwipe } from '../swipe.js';
 import { openSteps } from './steps-view.js';
 
 const KEY = 'kitchen.recipe.v1';
+const FAV_KEY = 'kitchen.fav.v1';
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3.2 5 6.6 5c2.1 0 3.7 1.2 4.6 2.6l.8 1.2.8-1.2C13.7 6.2 15.3 5 17.4 5 20.8 5 23 8.4 21.6 11.7 19.5 16.4 12 21 12 21z"/></svg>';
 const TAP_SLOP = 12; // px a finger may move and still count as a tap
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -27,6 +29,9 @@ function loadIndex(storage, count) {
 // tapping an ingredient row toggles its tick, the button opens the step view in `overlayEl`.
 export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultStorage() }) {
   let index = loadIndex(storage, recipes.length);
+  let favs = [];
+  try { favs = JSON.parse((storage && storage.getItem(FAV_KEY)) || '[]'); } catch (e) { favs = []; }
+  if (!Array.isArray(favs)) favs = [];
   let moved = false;
   let start = null;
 
@@ -41,7 +46,7 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     const dots = recipes.map((_, n) => `<i class="${n === index ? 'cur' : ''}"></i>`).join('');
     el.innerHTML =
       '<div class="tape"></div>' +
-      `<div class="head"><h2>${esc(r.title)}</h2><button class="go" type="button">בואו נכין</button></div>` +
+      `<div class="head"><button class="fav${favs.includes(r.id) ? ' on' : ''}" type="button" aria-label="מועדף">${HEART_SVG}</button><h2>${esc(r.title)}</h2><button class="go" type="button">בואו נכין</button></div>` +
       `<ul>${rows}</ul><div class="dots">${dots}</div>` +
       '<button class="to-list" type="button">חסר משהו? לרשימה</button>';
   }
@@ -70,6 +75,13 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
       setTimeout(() => { if (b.isConnected) b.textContent = 'חסר משהו? לרשימה'; }, 2500);
       return;
     }
+    if (e.target.closest('.fav')) {
+      const id = recipes[index].id;
+      favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id];
+      try { if (storage) storage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (err) { /* ignore */ }
+      render();
+      return;
+    }
     const dot = e.target.closest('.dots i');
     if (dot) { go([...dot.parentNode.children].indexOf(dot) - index); return; }
     if (e.target.closest('.go')) {
@@ -84,5 +96,12 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
 
   attachSwipe(el, { onLeft: () => go(1), onRight: () => go(-1) });
   render();
-  return { redraw: render, next: () => go(1) };
+  // Smoothie of the day: the next favourite if there are favourites, else simply the next recipe.
+  function nextOfDay() {
+    const fav = recipes.map((r, i) => (favs.includes(r.id) ? i : -1)).filter((i) => i >= 0);
+    if (!fav.length) return go(1);
+    const after = fav.find((i) => i > index);
+    go((after === undefined ? fav[0] : after) - index);
+  }
+  return { redraw: render, next: nextOfDay, current: () => recipes[index] };
 }

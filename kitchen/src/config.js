@@ -5,4 +5,6 @@ export const DEFAULTS = {
   photoMin: 2,
   nightStart: '18:30',
   nightEnd: '06:30',
+  photoOrder: 'shuffle',
+  door: 'mint',
 };

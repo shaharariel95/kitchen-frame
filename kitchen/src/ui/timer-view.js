@@ -34,6 +34,7 @@ export function startTimer(magnetEl, overlayEl, { onAlarm = () => {}, now = () =
 
   function showMagnet() {
     magnetEl.classList.toggle('running', endsAt !== null);
+    magnetEl.classList.toggle('soon', endsAt !== null && endsAt - now() < 60 * 1000);
     magnetEl.innerHTML = endsAt === null ? TIMER_SVG : `<span>${formatLeft(endsAt - now())}</span>`;
   }
 

@@ -245,7 +245,7 @@ body {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity .8s ease;
+  transition: opacity 1.4s ease;
 }
 #photo .frame img.in { opacity: 1; }
 #photo .empty {
@@ -407,7 +407,6 @@ body.saver #gear,
 body.saver #overlay,
 body.saver .handle,
 body.saver #photo .pin,
-body.saver #photo .caption,
 body.saver #clock .date { display: none; }
 body.saver #photo {
   left: 0; top: 0; width: 1280px; height: 800px;
@@ -517,3 +516,45 @@ body.saver #photo .frame img { object-fit: contain; }
 }
 #weather .meta .updated { margin-inline-start: auto; font-weight: 600; opacity: 1; font-size: 17px; }
 body.night #weather .meta > span:not(:empty) { background: #2E3D55; color: #E6EDF7; box-shadow: none; }
+#photo .caption .ago { display: block; font-size: 20px; opacity: .7; margin-top: 2px; }
+#photo.pinned .pin { background: var(--red); transform: scale(1.25); }
+/* door colours (settings) */
+body[data-door="sky"] { --enamel-hi: #F3F8FD; --enamel-mid: #D6E6F5; --enamel-lo: #C1D6EC; }
+body[data-door="rose"] { --enamel-hi: #FDF4F6; --enamel-mid: #F3DDE4; --enamel-lo: #E9C8D3; }
+body[data-door="sand"] { --enamel-hi: #FBF7EF; --enamel-mid: #EFE4CF; --enamel-lo: #E2D2B4; }
+.settings-rows { gap: 8px; }
+.settings-row { font-size: 30px; }
+.steps-card .settings-row button { min-height: 60px; }
+
+/* recipe favourite heart (left of the title) */
+#recipe .fav { flex: none; width: 48px; height: 48px; border: 0; background: none; padding: 6px; margin-left: 4px; }
+#recipe .fav svg { width: 34px; height: 34px; fill: none; stroke: var(--red); stroke-width: 2; }
+#recipe .fav.on svg { fill: var(--red); }
+/* screensaver clock shows the temperature */
+body.saver #clock[data-temp]::after { content: attr(data-temp); margin-inline-start: 22px; font-size: .62em; opacity: .9; }
+/* slow gentle zoom on screensaver photos */
+@keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.07); } }
+body.saver #photo .frame img.in { animation: kenburns 90s ease-in-out infinite alternate; }
+/* morning greeting */
+.greet-card { align-items: center; justify-content: center; text-align: center; gap: 26px; }
+.greet-hello { font-family: var(--font-ui); font-size: 96px; font-weight: 700; color: var(--red); }
+.greet-line { font-size: 40px; font-weight: 600; line-height: 1.35; }
+.greet-card .steps-nav { width: 360px; }
+
+/* ---------- polish 2 ---------- */
+body.night #recipe .dots i { background: #6E7F99; }
+body.night #recipe .dots i.cur { background: var(--red); }
+#sticky.long { font-size: 23px; line-height: 1.25; }
+button:active { transform: scale(.97); }
+.day.weekend { background: rgba(224, 71, 91, .07); border-radius: 12px; }
+@keyframes cardIn { from { opacity: 0; transform: scale(.96) rotate(-.5deg); } to { opacity: 1; transform: rotate(-.5deg); } }
+.steps-card { animation: cardIn .18s ease-out; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+#timer.soon { animation: pulse 1s ease-in-out infinite; }
+/* screensaver: the photo's date in the corner, white on the picture */
+body.saver #photo .caption {
+  position: absolute; left: 32px; top: 24px; bottom: auto; right: auto; z-index: 2;
+  color: #fff; font-size: 26px; text-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+}
+body.saver #photo .caption .ago { color: #fff; }
+body.saver.night #photo .caption { display: none; }

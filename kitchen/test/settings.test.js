@@ -19,7 +19,7 @@ describe('settings', () => {
     const st = memStorage({
       'kitchen.settings.v1': JSON.stringify({ screensaverMin: -1, photoMin: 5, nightStart: '25:00', nightEnd: '07:00' }),
     });
-    expect(loadSettings(st)).toEqual({
+    expect(loadSettings(st)).toMatchObject({
       screensaverMin: DEFAULTS.screensaverMin,
       photoMin: 5,
       nightStart: DEFAULTS.nightStart,
@@ -35,6 +35,6 @@ describe('settings', () => {
     const st = memStorage();
     const s = { screensaverMin: 30, photoMin: 1, nightStart: '20:00', nightEnd: '05:45' };
     saveSettings(s, st);
-    expect(loadSettings(st)).toEqual(s);
+    expect(loadSettings(st)).toMatchObject(s);
   });
 });

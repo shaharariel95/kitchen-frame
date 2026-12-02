@@ -11,6 +11,8 @@ const VALIDATORS = {
   photoMin: isMinutes,
   nightStart: isHHMM,
   nightEnd: isHHMM,
+  photoOrder: (v) => v === 'shuffle' || v === 'date',
+  door: (v) => ['mint', 'sky', 'rose', 'sand'].includes(v),
 };
 
 function defaultStorage() {

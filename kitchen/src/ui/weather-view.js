@@ -40,7 +40,7 @@ function openDays(overlayEl, days) {
     (days[0].sunrise ? `<p class="steps-count">זריחה ${days[0].sunrise}, שקיעה ${days[0].sunset}</p>` : '') +
     '<div class="days">' +
     days.map((d) =>
-      `<div class="day"><span class="day-name">${d.label}<small>${d.date}</small></span>` +
+      `<div class="day${d.dow >= 5 ? ' weekend' : ''}"><span class="day-name">${d.label}<small>${d.date}</small></span>` +
       `${d.code === null ? '' : iconFor(d.code, true)}` +
       `<span class="day-temp"><b>${deg(d.max)}</b> ${deg(d.min)}</span>` +
       `<span class="day-rain">${d.pop === null ? '' : `גשם ${d.pop}%`}</span>` +
@@ -57,6 +57,7 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   let last = null; // last good payload
   let lastStale = false;
   let scrolledAt = 0;
+  let summaryText = '';
 
   function render(stale) {
     const t = now();
@@ -67,9 +68,17 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
       return;
     }
     const hours = hoursFrom(last.forecast, t, HOURS);
-    const today = daysFrom(last.forecast, t)[0];
-    const range = today && today.min !== null && today.max !== null
-      ? `<span class="range">היום ${Math.round(today.min)}°–${Math.round(today.max)}°</span>` : '<span></span>';
+    const days = daysFrom(last.forecast, t);
+    // In the evening the label looks ahead to tomorrow.
+    const evening = t.getHours() >= 17 && days[1];
+    const d = evening ? days[1] : days[0];
+    const rangeText = d && d.min !== null && d.max !== null
+      ? `${evening ? 'מחר' : 'היום'} ${Math.round(d.min)}°–${Math.round(d.max)}°${evening && d.pop >= 50 ? `, גשם ${d.pop}%` : ''}` : '';
+    const range = `<span class="range">${rangeText}</span>`;
+    summaryText = rangeText;
+    // The screensaver clock shows the current temperature next to it.
+    const clockEl = document.getElementById('clock');
+    if (clockEl && hours[0]) clockEl.dataset.temp = `${hours[0].temp}°`;
     const ago = stale ? `<span class="updated">${agoText(t.getTime() - last.fetchedAt)}</span>` : '';
     // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
     const prev = el.querySelector('.magnets');
@@ -83,9 +92,11 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
     if (rain) {
       const text = rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם מ־${pad2(rain.getHours())}:00`;
       stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>`;
+      stickyEl.classList.toggle('long', text.length > 14);
       stickyEl.hidden = false;
     } else if (hint) {
       stickyEl.innerHTML = `<span>${hint}</span>`;
+      stickyEl.classList.toggle('long', hint.length > 14);
       stickyEl.hidden = false;
     } else {
       stickyEl.hidden = true;
@@ -142,5 +153,15 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   // Redraw from the last data every minute so the "now" magnet and the rain note follow the clock
   // (also after the clock jumps from 1970 to the real time at boot).
   const minute = setInterval(() => { try { render(lastStale); } catch (e) { console.warn('weather redraw', e); } }, 60 * 1000);
-  return { stop() { stopped = true; clearTimeout(timer); clearInterval(minute); } };
+  return {
+    stop() { stopped = true; clearTimeout(timer); clearInterval(minute); },
+    // One line for the morning greeting: today's range plus rain or a hint.
+    summary() {
+      const t = now();
+      if (!last || !isClockValid(t)) return '';
+      const rain = rainAlert(last.forecast, t);
+      const extra = rain ? `גשם מ־${pad2(rain.getHours())}:00` : dayHint(last.forecast, t) || '';
+      return [summaryText, extra].filter(Boolean).join('. ');
+    },
+  };
 }
