@@ -67,6 +67,19 @@ export function fakeApi() {
           if (fake === 'down') return json(res, 503, { error: 'unavailable' });
           const body = JSON.parse(fs.readFileSync(path.join(fixtures, 'weather.json'), 'utf8'));
           body.fetchedAt = Date.now();
+          // ?fake=storm: thunder two and three hours from now, gusts up to 65 km/h.
+          if (fake === 'storm') {
+            const h = body.forecast.hourly;
+            const p2 = (n) => String(n).padStart(2, '0');
+            const local = (t) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}T${p2(t.getHours())}:00`;
+            [2, 3].forEach((k, n) => {
+              const i = h.time.indexOf(local(new Date(Date.now() + k * 3600000)));
+              if (i < 0) return;
+              h.weather_code[i] = 95;
+              h.precipitation_probability[i] = 90;
+              h.wind_gusts_10m[i] = n ? 58 : 65;
+            });
+          }
           return json(res, 200, body);
         }
 

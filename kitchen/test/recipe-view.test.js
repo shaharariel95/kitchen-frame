@@ -15,11 +15,13 @@ const amounts = (el) => [...el.querySelectorAll('.amount')].map((n) => n.textCon
 
 describe('recipe card portion', () => {
   it('scales amounts, remembers the portion, marks the steps card and resets each morning', () => {
-    document.body.innerHTML = '<div id="r"></div><div id="o" hidden></div>';
-    const el = document.getElementById('r');
+    document.body.innerHTML = '<button id="m"></button><div id="o" hidden></div>';
+    const m = document.getElementById('m');
     const o = document.getElementById('o');
     const storage = memory();
-    const view = startRecipes(el, o, { recipes, ticks, storage });
+    const view = startRecipes(m, o, { recipes, ticks, storage });
+    m.click();
+    const el = o.querySelector('.recipe-card');
     expect(amounts(el)).toEqual(['1', 'קורט']);
 
     el.querySelector('.portion [data-f="2"]').click();
@@ -27,24 +29,28 @@ describe('recipe card portion', () => {
     expect(el.querySelector('.portion .on').dataset.f).toBe('2');
 
     // a fresh card (after a reload) keeps the portion
-    const el2 = document.createElement('div');
-    startRecipes(el2, o, { recipes, ticks, storage });
-    expect(amounts(el2)).toEqual(['2', 'קורט']);
+    o.hidden = true; o.innerHTML = '';
+    const m2 = document.createElement('button');
+    startRecipes(m2, o, { recipes, ticks, storage });
+    m2.click();
+    expect(amounts(o)).toEqual(['2', 'קורט']);
 
-    el.querySelector('.go').click();
+    o.querySelector('.go').click();
     expect(o.querySelector('.portion-note').textContent).toBe('כמות כפולה');
     o.hidden = true; o.innerHTML = '';
 
     view.newDay();
     expect(view.current().id).toBe('b');
-    expect(amounts(el)).toEqual(['חצי כוס']);
+    m.click();
+    expect(amounts(o)).toEqual(['חצי כוס']);
     expect(storage.getItem('kitchen.portion.v1')).toBe(null);
   });
 
   it('dots jump to a recipe', () => {
-    document.body.innerHTML = '<div id="r"></div><div id="o" hidden></div>';
-    const el = document.getElementById('r');
-    const view = startRecipes(el, document.getElementById('o'), { recipes, ticks, storage: memory() });
+    document.body.innerHTML = '<button id="m"></button><div id="o" hidden></div>';
+    const view = startRecipes(document.getElementById('m'), document.getElementById('o'), { recipes, ticks, storage: memory() });
+    view.open();
+    const el = document.querySelector('.recipe-card');
     el.querySelector('.dot[data-n="1"]').click();
     expect(view.current().id).toBe('b');
     expect(el.querySelector('.dot.cur').dataset.n).toBe('1');

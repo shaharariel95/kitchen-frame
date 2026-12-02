@@ -54,6 +54,7 @@ export function hoursFrom(forecast, now, count = 8) {
       code: h.weather_code[i],
       isDay: h.is_day[i] === 1,
       pop: h.precipitation_probability[i],
+      storm: isStormHour(h, i),
     });
   }
   // The "now" magnet uses Open-Meteo's current conditions when they are from this hour.
@@ -66,7 +67,39 @@ export function hoursFrom(forecast, now, count = 8) {
       out[0].isDay = c.is_day === 1;
     }
   }
+  out[0].storm = out[0].storm || isThunder(out[0].code);
   return out;
+}
+
+export const STORM_GUST = 50; // km/h
+const isThunder = (c) => c >= 95 && c <= 99;
+const gustAt = (h, i) => (Array.isArray(h.wind_gusts_10m) && typeof h.wind_gusts_10m[i] === 'number' ? h.wind_gusts_10m[i] : null);
+function isStormHour(h, i) {
+  const g = gustAt(h, i);
+  return isThunder(h.weather_code[i]) || (g !== null && g >= STORM_GUST);
+}
+
+// A storm in the hours left today (from the current hour until 23:00): thunder (codes 95–99) or wind
+// gusts of 50 km/h or more. Returns { start, thunder, gust } — start is the first stormy hour, thunder
+// whether any of those hours has thunder, gust the strongest gust (km/h, rounded) when it reaches 50,
+// else null — or null when no storm is left today. Old payloads without gusts only see thunder.
+export function stormAlert(forecast, now) {
+  const h = forecast && forecast.hourly;
+  if (!h) return null;
+  const start = currentIndex(h.time, now);
+  if (start < 0) return null;
+  let first = null;
+  let thunder = false;
+  let gust = null;
+  for (let i = start; i < h.time.length; i++) {
+    const time = parseLocal(h.time[i]);
+    if (time.getDate() !== now.getDate() || time.getMonth() !== now.getMonth()) break;
+    const g = gustAt(h, i);
+    if (isThunder(h.weather_code[i])) thunder = true;
+    if (g !== null && g >= STORM_GUST && (gust === null || g > gust)) gust = g;
+    if (first === null && isStormHour(h, i)) first = time;
+  }
+  return first ? { start: first, thunder, gust: gust === null ? null : Math.round(gust) } : null;
 }
 
 // First hour from the current hour until 23:00 today that is rainy; null if none.
@@ -99,6 +132,7 @@ export function daysFrom(forecast, now) {
     const n = out.length;
     out.push({
       label: n === 0 ? 'היום' : n === 1 ? 'מחר' : WEEKDAY.format(date),
+      weekday: WEEKDAY.format(date),
       date: DAY_MONTH.format(date),
       dow: date.getDay(),
       code: pick(d.weather_code, i),

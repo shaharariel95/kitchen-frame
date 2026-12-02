@@ -32,9 +32,15 @@ function loadIndex(storage, count) {
   return 0;
 }
 
-// Fills the index card `el` (keeps its .tape) with the current recipe; swipe changes recipe,
-// tapping an ingredient row toggles its tick, the button opens the step view in `overlayEl`.
-export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultStorage() }) {
+export const BLENDER_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M6 3h12l-2 11H8z"/><path d="M8 14h8l1 3H7z"/><rect x="6" y="17" width="12" height="4" rx="1.5"/><path d="M10 6h5M10 9h4"/></svg>';
+
+// The שייק magnet `magnetEl` opens the recipe as a big taped index card in `overlayEl`. Swipe changes
+// recipe, tapping an ingredient row toggles its tick, בואו נכין opens the steps (whose סגירה comes back
+// here). While ingredients are ticked the magnet shows the progress ("2/5").
+export function startRecipes(magnetEl, overlayEl, { recipes, ticks, storage = defaultStorage() }) {
+  let el = null; // the open card, or null
   let index = loadIndex(storage, recipes.length);
   let favs = [];
   try { favs = JSON.parse((storage && storage.getItem(FAV_KEY)) || '[]'); } catch (e) { favs = []; }
@@ -51,7 +57,15 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     render();
   }
 
+  function badge() {
+    const r = recipes[index];
+    const done = r.ingredients.filter((g, n) => ticks.isTicked(r.id, n)).length;
+    magnetEl.innerHTML = BLENDER_SVG + (done ? `<span class="badge" dir="ltr">${done}/${r.ingredients.length}</span>` : '');
+  }
+
   function render() {
+    badge();
+    if (!el || !el.isConnected) { el = null; return; }
     const r = recipes[index];
     const rows = r.ingredients.map((g, n) => {
       const on = ticks.isTicked(r.id, n);
@@ -64,11 +78,11 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     const sizes = PORTIONS.map(([f, label]) =>
       `<button class="${f === portion ? 'on' : ''}" type="button" data-f="${f}">${label}</button>`).join('');
     el.innerHTML =
-      '<div class="tape"></div>' +
+      '<div class="tape"></div><button class="close" type="button">סגירה</button>' +
       `<div class="head"><button class="fav${favs.includes(r.id) ? ' on' : ''}" type="button" aria-label="מועדף">${HEART_SVG}</button><h2>${esc(r.title)}</h2><button class="go" type="button">בואו נכין</button></div>` +
       `<ul>${rows}</ul>` +
-      `<div class="foot"><button class="to-list" type="button">${CART_SVG}<span>${LIST_TEXT}</span></button>` +
-      `<div class="dots">${dots}</div><div class="portion" dir="ltr" role="group" aria-label="כמות">${sizes}</div></div>`;
+      `<div class="foot"><div class="portion" dir="ltr" role="group" aria-label="כמות">${sizes}</div>` +
+      `<div class="dots">${dots}</div><button class="to-list" type="button">${CART_SVG}<span>${LIST_TEXT}</span></button></div>`;
   }
 
   function go(delta) {
@@ -77,46 +91,60 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     render();
   }
 
-  el.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; moved = false; });
-  el.addEventListener('pointermove', (e) => {
-    if (start && (Math.abs(e.clientX - start.x) > TAP_SLOP || Math.abs(e.clientY - start.y) > TAP_SLOP)) moved = true;
-  });
-  el.addEventListener('pointerup', (e) => {
-    if (start && (Math.abs(e.clientX - start.x) > TAP_SLOP || Math.abs(e.clientY - start.y) > TAP_SLOP)) moved = true;
-  });
+  function close() { el = null; overlayEl.hidden = true; overlayEl.innerHTML = ''; }
 
-  el.addEventListener('click', (e) => {
-    if (e.target.closest('.to-list')) {
-      const r = recipes[index];
-      const names = r.ingredients.filter((g, n) => !ticks.isTicked(r.id, n)).map((g) => itemName(g.name));
-      document.dispatchEvent(new CustomEvent('kitchen-shop-add', { detail: names }));
-      const t = e.target.closest('.to-list').querySelector('span');
-      t.textContent = names.length ? 'נוסף לרשימה' : 'הכול מסומן';
-      setTimeout(() => { if (t.isConnected) t.textContent = LIST_TEXT; }, 2500);
-      return;
-    }
-    if (e.target.closest('.fav')) {
-      const id = recipes[index].id;
-      favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id];
-      try { if (storage) storage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (err) { /* ignore */ }
+  // Opens the card in the overlay (also the way back from the steps).
+  function open() {
+    el = document.createElement('div');
+    el.className = 'recipe-card';
+    el.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; moved = false; });
+    el.addEventListener('pointermove', (e) => {
+      if (start && (Math.abs(e.clientX - start.x) > TAP_SLOP || Math.abs(e.clientY - start.y) > TAP_SLOP)) moved = true;
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (start && (Math.abs(e.clientX - start.x) > TAP_SLOP || Math.abs(e.clientY - start.y) > TAP_SLOP)) moved = true;
+    });
+
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.to-list')) {
+        const r = recipes[index];
+        const names = r.ingredients.filter((g, n) => !ticks.isTicked(r.id, n)).map((g) => itemName(g.name));
+        document.dispatchEvent(new CustomEvent('kitchen-shop-add', { detail: names }));
+        const t = e.target.closest('.to-list').querySelector('span');
+        t.textContent = names.length ? 'נוסף לרשימה' : 'הכול מסומן';
+        setTimeout(() => { if (t.isConnected) t.textContent = LIST_TEXT; }, 2500);
+        return;
+      }
+      if (e.target.closest('.fav')) {
+        const id = recipes[index].id;
+        favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id];
+        try { if (storage) storage.setItem(FAV_KEY, JSON.stringify(favs)); } catch (err) { /* ignore */ }
+        render();
+        return;
+      }
+      const dot = e.target.closest('.dot');
+      if (dot) { if (!moved) go(Number(dot.dataset.n) - index); return; }
+      const size = e.target.closest('.portion button');
+      if (size) { if (!moved) setPortion(Number(size.dataset.f)); return; }
+      if (e.target.closest('.close')) { close(); return; }
+      if (e.target.closest('.go')) {
+        el = null;
+        openSteps(overlayEl, recipes[index], { portion, onClose: open });
+        return;
+      }
+      const li = e.target.closest('li');
+      if (!li || moved) return; // a swipe that started on a row is not a tap
+      ticks.toggle(recipes[index].id, Number(li.dataset.i));
       render();
-      return;
-    }
-    const dot = e.target.closest('.dot');
-    if (dot) { if (!moved) go(Number(dot.dataset.n) - index); return; }
-    const size = e.target.closest('.portion button');
-    if (size) { if (!moved) setPortion(Number(size.dataset.f)); return; }
-    if (e.target.closest('.go')) {
-      openSteps(overlayEl, recipes[index], { portion });
-      return;
-    }
-    const li = e.target.closest('li');
-    if (!li || moved) return; // a swipe that started on a row is not a tap
-    ticks.toggle(recipes[index].id, Number(li.dataset.i));
+    });
+    attachSwipe(el, { onLeft: () => go(1), onRight: () => go(-1) });
+    overlayEl.innerHTML = '';
+    overlayEl.appendChild(el);
+    overlayEl.hidden = false;
     render();
-  });
+  }
 
-  attachSwipe(el, { onLeft: () => go(1), onRight: () => go(-1) });
+  magnetEl.addEventListener('click', () => { if (overlayEl.hidden) open(); });
   render();
   // Smoothie of the day: the next favourite if there are favourites, else simply the next recipe.
   function nextOfDay() {
@@ -131,5 +159,5 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     try { if (storage) storage.removeItem(PORTION_KEY); } catch (e) { /* ignore */ }
     nextOfDay();
   }
-  return { redraw: render, next: nextOfDay, newDay, current: () => recipes[index] };
+  return { redraw: render, next: nextOfDay, newDay, open, current: () => recipes[index] };
 }

@@ -3,11 +3,12 @@ import { scaleStep } from '../recipes.js';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Full-screen step-by-step view in `overlayEl`. Tapping the dimmed background does nothing on purpose
-// (wet hands); only the buttons move or close. Returns a function that closes the view.
+// (wet hands); only the buttons move or close. סגירה calls `onClose` (back to the recipe card) when
+// given; סיימנו on the last step closes everything. Returns a function that closes the view.
 // Minutes mentioned in a step ("משרים 10 דקות") or null.
 export const minutes = (text) => { const m = /(\d+)\s*דק/.exec(text); return m ? Number(m[1]) : null; };
 
-export function openSteps(overlayEl, recipe, { portion = 1 } = {}) {
+export function openSteps(overlayEl, recipe, { portion = 1, onClose = null } = {}) {
   let i = 0;
   const last = recipe.steps.length - 1;
 
@@ -29,7 +30,7 @@ export function openSteps(overlayEl, recipe, { portion = 1 } = {}) {
       (minutes(recipe.steps[i]) ? `<button class="prev timer-go" type="button">טיימר ${minutes(recipe.steps[i])} דק׳</button>` : '') +
       `<button class="next" type="button">${i === last ? 'סיימנו' : 'הבא'}</button>` +
       '</div></div>';
-    overlayEl.querySelector('.close').addEventListener('click', close);
+    overlayEl.querySelector('.close').addEventListener('click', () => (onClose ? onClose() : close()));
     const go = overlayEl.querySelector('.timer-go');
     if (go) {
       go.addEventListener('click', () => {

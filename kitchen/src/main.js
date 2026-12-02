@@ -58,18 +58,22 @@ export function mount(root) {
     '<div id="clock"></div>' +
     '<div id="weather"></div>' +
     '<div id="sticky" hidden></div>' +
-    '<div id="recipe"></div>' +
+    '<div id="days" hidden></div>' +
+    '<div id="daynote" hidden></div>' +
     '<div id="photo"><img class="backdrop" alt=""><div class="pin"></div><div class="frame"></div><div class="caption"></div><button class="heart" type="button" aria-label="תמונה אהובה" hidden>' + HEART_SVG + '</button></div>' +
     `<button id="gear" class="side-magnet" type="button" aria-label="הגדרות" data-label="הגדרות">${GEAR_SVG}</button>` +
     '<button id="timer" type="button" aria-label="טיימר" data-label="טיימר"></button>' +
     '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות" data-label="קניות"></button>' +
+    '<button id="shake" class="side-magnet" type="button" aria-label="מתכון השייק" data-label="שייק"></button>' +
     `<button id="dark" class="side-magnet" type="button" aria-label="כיבוי מסך">${MOON_SVG}</button>` +
     '<div id="blackout" hidden></div>' +
     '<div id="overlay" hidden></div>';
-  const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
+  const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), {
+    fetch: apiFetch, overlayEl: root.querySelector('#overlay'), daysEl: root.querySelector('#days'), dayEl: root.querySelector('#daynote'),
+  });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second
-  const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
+  const recipeView = startRecipes(root.querySelector('#shake'), root.querySelector('#overlay'), { recipes, ticks });
   if (newDay) recipeView.newDay(); // booted on a new morning: normal portion, next smoothie
   const photoDeck = createPhotoDeck({ fetch: apiFetch, order: () => loadSettings().photoOrder });
   const photos = startPhotos(root.querySelector('#photo'), { deck: photoDeck, settings: loadSettings() });
@@ -185,9 +189,11 @@ export function mount(root) {
       dim();
     });
   });
-  // A card left open closes itself after 2 quiet minutes (never the timer alarm or the night light).
+  // A card left open closes itself after 2 quiet minutes; the recipe and its steps after 10 (messy
+  // hands mid-recipe). Never the timer alarm or the night light.
   setInterval(() => {
-    if (!overlay.hidden && !overlay.querySelector('.stop, .nightlight') && Date.now() - lastTouchAt > 2 * 60 * 1000) {
+    const quiet = overlay.querySelector('.recipe-card, .steps-text') ? 10 * 60 * 1000 : 2 * 60 * 1000;
+    if (!overlay.hidden && !overlay.querySelector('.stop, .nightlight') && Date.now() - lastTouchAt > quiet) {
       overlay.hidden = true;
       overlay.innerHTML = '';
     }

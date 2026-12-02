@@ -111,22 +111,25 @@ describe('fetchWeather', () => {
 
 describe('weather view', () => {
   const setup = () => {
-    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div>';
-    return [document.getElementById('weather'), document.getElementById('sticky')];
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div>';
+    return [document.getElementById('weather'), document.getElementById('sticky'), document.getElementById('days'), document.getElementById('daynote')];
   };
+  const opts = (o) => ({ ...o, daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote') });
   const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
 
   it('503 shows placeholders and schedules a retry', async () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
     const fetch = vi.fn(async () => resp(503, { error: 'unavailable' }));
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
     const magnets = el.querySelectorAll('.magnet');
-    expect(magnets).toHaveLength(8);
+    expect(magnets).toHaveLength(7);
     expect([...magnets].every((m) => m.textContent.includes('—'))).toBe(true);
-    expect(sticky.textContent).toBe('עוד 3 ימים לחנוכה'); // the holiday needs no weather
+    expect(sticky.hidden).toBe(true);
+    expect(document.getElementById('days').hidden).toBe(true);
+    expect(document.getElementById('daynote').textContent).toBe('עוד 3 ימים לחנוכה'); // the holiday needs no weather
     await vi.advanceTimersByTimeAsync(14999);
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -140,7 +143,7 @@ describe('weather view', () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
     const fetch = vi.fn(async () => resp(503, {}));
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
     for (const ms of [15000, 30000, 60000, 120000, 240000, 480000, 600000, 600000]) {
       const before = fetch.mock.calls.length;
@@ -156,7 +159,7 @@ describe('weather view', () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
     const fetch = vi.fn(async () => resp(200, { ...fixture, stale: false }));
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
     const magnets = el.querySelectorAll('.magnet');
     expect(magnets).toHaveLength(24);
@@ -175,35 +178,75 @@ describe('weather view', () => {
     const f = dryForecast();
     f.hourly.weather_code[idx(f, '2026-12-02T18:00')] = 63;
     const fetch = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: f }));
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
     expect(sticky.hidden).toBe(false);
     expect(sticky.textContent).toContain('גשם מ־18:00');
     expect(sticky.querySelector('svg')).not.toBeNull();
     w.stop();
+    expect(document.getElementById('daynote').textContent).toBe('עוד 3 ימים לחנוכה'); // no longer competes with rain
     const [el2, sticky2] = setup();
     const cold = dryForecast(); // dry but too cold to go out
     cold.hourly.temperature_2m = cold.hourly.temperature_2m.map(() => 13);
     const dry = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: cold }));
-    const w2 = startWeather(el2, sticky2, { fetch: dry, now: () => at(2, 14, 10) });
+    const w2 = startWeather(el2, sticky2, opts({ fetch: dry, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
-    expect(sticky2.textContent).toBe('עוד 3 ימים לחנוכה'); // no rain or good hours: the holiday
+    expect(sticky2.hidden).toBe(true); // no rain: the weather note is hidden
     w2.stop();
   });
 
-  it('without rain the sticky shows the best time to go out, ahead of the hint', async () => {
+  it('the day note: holiday first, then the best time out, then the hint; storm and rain stay on the top note', async () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
+    const note = document.getElementById('daynote');
     const f = dryForecast();
     f.hourly.temperature_2m = f.hourly.temperature_2m.map(() => 20);
     f.hourly.precipitation_probability[idx(f, '2026-12-02T13:00')] = 40;
     f.daily.temperature_2m_min[0] = 5; // would give the "cold" hint
     const fetch = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: f }));
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 9, 30) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 9, 30) }));
     await vi.advanceTimersByTimeAsync(0);
-    expect(sticky.hidden).toBe(false);
-    expect(sticky.textContent).toBe('הכי טוב לצאת14:00–20:00');
+    expect(sticky.hidden).toBe(true);
+    expect(note.textContent).toBe('עוד 3 ימים לחנוכה');
     expect(w.summary()).toContain('הכי טוב לצאת: 14:00–20:00. קר היום');
+    w.stop();
+
+    // The same weather a month later, with no holiday within a week: the best time out.
+    const [el2, sticky2] = setup();
+    const g = JSON.parse(JSON.stringify(f));
+    g.hourly.time = g.hourly.time.map((x) => x.replace('2026-12-', '2027-01-'));
+    g.daily.time = g.daily.time.map((x) => x.replace('2026-12-', '2027-01-'));
+    const fetch2 = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: g }));
+    const w2 = startWeather(el2, sticky2, opts({ fetch: fetch2, now: () => new Date(2027, 0, 2, 9, 30) }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.getElementById('daynote').textContent).toBe('הכי טוב לצאת14:00–20:00');
+    w2.stop();
+  });
+
+  it('a storm takes the top note, orange, with the gusts and rings on its hours; two day magnets', async () => {
+    vi.useFakeTimers();
+    const [el, sticky, days] = setup();
+    const f = dryForecast();
+    f.hourly.wind_gusts_10m = f.hourly.time.map(() => 20);
+    f.hourly.weather_code[idx(f, '2026-12-02T16:00')] = 63; // rain before the storm: the storm still wins
+    f.hourly.weather_code[idx(f, '2026-12-02T17:00')] = 95;
+    f.hourly.wind_gusts_10m[idx(f, '2026-12-02T18:00')] = 65;
+    f.daily.precipitation_probability_max[1] = 60;
+    f.daily.precipitation_probability_max[2] = 5;
+    const fetch = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: f }));
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sticky.classList.contains('storm')).toBe(true);
+    expect(sticky.textContent).toBe('סופת ברקים מ־17:00משבים עד 65 קמ״ש');
+    expect([...el.querySelectorAll('.magnet.storm')].map((m) => m.querySelector('span').textContent)).toEqual(['17', '18']);
+    const dm = days.querySelectorAll('.day-magnet');
+    expect(days.hidden).toBe(false);
+    expect(dm).toHaveLength(2);
+    expect(dm[0].querySelector('.dm-name').textContent).toBe('מחר');
+    expect(dm[0].querySelector('.dm-date').textContent).toBe('חמישי, 3 בדצמבר');
+    expect(dm[0].querySelector('.dm-rain').textContent).toBe('גשם 60%');
+    expect(dm[1].querySelector('.dm-name').textContent).toBe('שישי');
+    expect(dm[1].querySelector('.dm-rain').textContent).toBe('יבש');
     w.stop();
   });
 
@@ -212,7 +255,7 @@ describe('weather view', () => {
     const [el, sticky] = setup();
     const now = at(2, 14, 10);
     const fetch = vi.fn(async () => resp(200, { forecast: fixture.forecast, stale: true, fetchedAt: now.getTime() - 40 * 60000 }));
-    const w = startWeather(el, sticky, { fetch, now: () => now });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => now }));
     await vi.advanceTimersByTimeAsync(0);
     expect(el.textContent).toContain('עודכן לפני 40 דק׳');
     w.stop();
@@ -223,7 +266,7 @@ describe('weather view', () => {
     const [el, sticky] = setup();
     const now = at(2, 14, 10);
     const fetch = vi.fn(async () => resp(200, { forecast: fixture.forecast, stale: true, fetchedAt: now.getTime() - 130 * 60000 }));
-    const w = startWeather(el, sticky, { fetch, now: () => now });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => now }));
     await vi.advanceTimersByTimeAsync(0);
     expect(el.textContent).toContain('עודכן לפני 2 שע׳');
     w.stop();
@@ -244,9 +287,9 @@ describe('weather view', () => {
     ]) {
       const [el, sticky] = setup();
       const fetch = vi.fn(async () => resp(200, bad));
-      const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+      const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
       await vi.advanceTimersByTimeAsync(0);
-      expect(el.querySelectorAll('.magnet')).toHaveLength(8);
+      expect(el.querySelectorAll('.magnet')).toHaveLength(7);
       expect(el.textContent).toContain('—');
       await vi.advanceTimersByTimeAsync(15000);
       expect(fetch).toHaveBeenCalledTimes(2);
@@ -260,7 +303,7 @@ describe('weather view', () => {
     let broken = false;
     const fetch = vi.fn(async () => good());
     const now = () => { if (broken) throw new Error('boom'); return at(2, 14, 10); };
-    const w = startWeather(el, sticky, { fetch, now }); // initial render ok
+    const w = startWeather(el, sticky, opts({ fetch, now })); // initial render ok
     broken = true; // every render during the first fetch throws
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -277,7 +320,7 @@ describe('weather view', () => {
     const t0 = at(2, 14, 10).getTime();
     let nowMs = t0;
     const fetch = sequence(() => resp(200, { ...fixture, stale: false, fetchedAt: t0 }), () => resp(503, {}));
-    const w = startWeather(el, sticky, { fetch, now: () => new Date(nowMs) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => new Date(nowMs) }));
     await vi.advanceTimersByTimeAsync(0);
     nowMs = t0 + 600000;
     await vi.advanceTimersByTimeAsync(600000);
@@ -291,7 +334,7 @@ describe('weather view', () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
     const fetch = sequence(() => resp(503, {}), () => resp(503, {}), good);
-    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
+    const w = startWeather(el, sticky, opts({ fetch, now: () => at(2, 14, 10) }));
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(15000);
     await vi.advanceTimersByTimeAsync(30000);

@@ -32,7 +32,7 @@ button:active { transform: scale(.97); }
   left: 18px;
   top: 150px;
   width: 14px;
-  height: 330px;
+  height: 260px;
   border-radius: 8px;
   background: linear-gradient(90deg, #9FB8AE, #E8F3EF, #9FB8AE);
 }
@@ -60,25 +60,25 @@ button:active { transform: scale(.97); }
 #weather {
   position: absolute;
   right: 48px;
-  top: 204px;
+  top: 212px;
   width: 560px;
 }
 #weather .magnets {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 2px; /* room for the magnet shadow */
+  padding-bottom: 6px; /* room for the magnet shadow */
   touch-action: pan-x;
   scrollbar-width: none;
 }
 #weather .magnets::-webkit-scrollbar { display: none; }
-#weather .magnet { flex: 0 0 64px; }
+#weather .magnet { flex: 0 0 84px; }
 .magnet {
   position: relative;
-  width: 64px;
-  height: 112px;
-  border-radius: 32px;
+  width: 84px;
+  height: 170px;
+  border-radius: 42px;
   overflow: hidden; /* clips the rain level to the rounded magnet */
   background: var(--paper);
   box-shadow: var(--magnet-shadow);
@@ -87,36 +87,36 @@ button:active { transform: scale(.97); }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
 }
 .magnet > :not(.level) { position: relative; }
 .magnet span { line-height: 1.1; }
-.magnet svg { width: 40px; height: 40px; }
-.magnet b { font-size: var(--fs-temp); font-weight: 700; line-height: 1.1; }
+.magnet svg { width: 54px; height: 54px; }
+.magnet b { font-size: 36px; font-weight: 700; line-height: 1; }
 .magnet.now { background: var(--sun); color: #1F2A44; }
-/* rain: the magnet fills with water up to its chance; the number shows from 30% */
+/* a storm hour: orange ring (an outline, so the magnet keeps its size and clipping) */
+.magnet.storm::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--storm); border-radius: inherit; pointer-events: none; }
+/* rain: the magnet fills with water up to its chance; the number shows from 30% and keeps its place */
 .magnet .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--level); }
-.magnet .pop { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pop); line-height: 1; margin-top: -2px; }
-.magnet.now .pop { color: #1F2A44; }
-.magnet.has-pop { gap: 1px; }
-.magnet.has-pop svg { width: 32px; height: 32px; }
+.magnet .pop { font-style: normal; font-size: 20px; font-weight: 700; color: var(--pop); line-height: 1; }
+.magnet.now .pop { color: #1F63B8; }
 /* sunrise / sunset marker between two hours */
 #weather .sun-mark {
-  flex: 0 0 58px; height: 112px; border-radius: 14px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  flex: 0 0 60px; height: 170px; border-radius: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   background: linear-gradient(#FFE3B0, #F6AE74); color: #5A2E12;
   font-family: var(--font-ui); font-weight: 700; line-height: 1.1;
 }
-#weather .sun-mark svg { width: 28px; height: 28px; }
-#weather .sun-mark span { font-size: 18px; }
-#weather .sun-mark b { font-size: 18px; }
+#weather .sun-mark svg { width: 34px; height: 34px; }
+#weather .sun-mark span { font-size: 17px; }
+#weather .sun-mark b { font-size: 19px; }
 /* today's range, Hebrew date and "updated ... ago": small paper labels, readable across the room */
 #weather .meta {
   display: flex;
   justify-content: flex-start;
   gap: 10px;
-  margin-top: 0; /* close under the magnets so the recipe tape clears the labels */
+  margin-top: 4px; /* top at y=398 */
   font-size: 21px;
   font-weight: 600;
   line-height: 1.15;
@@ -127,138 +127,140 @@ button:active { transform: scale(.97); }
 }
 #weather .meta .updated { margin-inline-start: auto; font-weight: 600; opacity: 1; font-size: 17px; }
 
-/* ---------- sticky note (rain alert or a dressing hint) ---------- */
-#sticky {
+/* ---------- next two days: two big tilted magnets under the labels ---------- */
+#days {
   position: absolute;
-  left: 660px;
-  top: 28px;
-  width: 168px;
-  padding: 16px 14px 18px;
+  right: 48px;
+  top: 450px;
+  display: flex;
+  gap: 18px;
+}
+#days[hidden] { display: none; }
+.day-magnet {
+  position: relative;
+  width: 184px;
+  height: 300px;
+  border-radius: 36px;
+  overflow: hidden;
+  padding-top: 18px;
+  background: var(--paper);
+  box-shadow: var(--magnet-shadow);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+}
+.day-magnet > :not(.level) { position: relative; }
+.day-magnet.d1 { transform: rotate(-1deg); }
+.day-magnet.d2 { transform: rotate(1.5deg); }
+.day-magnet .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--level); }
+.dm-name { font-size: 30px; font-weight: 700; line-height: 1; }
+.dm-date { font-size: 19px; margin-top: 4px; opacity: .8; white-space: nowrap; }
+.day-magnet svg { width: 96px; height: 96px; margin-top: 6px; flex: none; }
+.dm-temp { font-size: 48px; font-weight: 700; line-height: 1; margin-top: 4px; }
+.dm-temp small { font-size: 30px; font-weight: 600; opacity: .75; margin-right: 6px; }
+.dm-rain { font-size: 22px; font-weight: 700; color: var(--pop); margin-top: 10px; }
+
+/* ---------- sticky notes: the weather note (storm or rain) on top, the day note by the photo ---------- */
+#sticky, #daynote {
+  position: absolute;
+  padding: 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   text-align: center;
   background: var(--sticky);
-  transform: rotate(-3deg);
+  color: #1F2A44;
   font-family: var(--font-hand);
-  font-size: 28px;
-  line-height: 1.3;
+  font-size: 24px;
+  line-height: 1.25;
   box-shadow: 0 6px 12px rgba(0, 0, 0, .18);
 }
-#sticky[hidden] { display: none; }
-#sticky.long { font-size: 23px; line-height: 1.25; }
-#sticky svg { width: 52px; height: 52px; flex: none; }
-#sticky b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
+#sticky[hidden], #daynote[hidden] { display: none; }
+#sticky { left: 664px; top: 16px; width: 212px; transform: rotate(-3deg); }
+#sticky svg { width: 44px; height: 44px; flex: none; }
+#sticky small { font-size: 19px; font-weight: 600; line-height: 1.2; }
+#sticky.storm { background: var(--storm); color: #2A1208; }
+#daynote { left: 680px; top: 478px; width: 160px; padding: 16px 14px 18px; transform: rotate(3deg); }
+#daynote b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
 
-/* ---------- recipe: taped, lined index card (right column, below the weather row) ---------- */
-#recipe {
-  position: absolute;
-  right: 48px;
-  top: 357px;
-  width: 560px;
-  height: 412px; /* head 56 + 6 rows of 50 + footer 56: the longest recipe fits, shadow stays on screen */
-  padding: 0 24px;
-  background-color: var(--paper);
-  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 49px, var(--rule) 49px, var(--rule) 50px);
-  background-position: 0 56px;
-  transform: rotate(1deg);
-  box-shadow: var(--paper-shadow);
-  font-family: var(--font-hand);
-  touch-action: none;
-}
-#recipe .tape {
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  margin-left: -60px;
-  width: 120px;
-  height: 24px;
-  background: var(--tape);
-  transform: rotate(-4deg);
-}
-#recipe .head {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-#recipe .fav { flex: none; width: 48px; height: 48px; border: 0; background: none; padding: 6px; margin-left: 4px; }
-#recipe .fav svg { width: 34px; height: 34px; fill: none; stroke: var(--red-text); stroke-width: 2; }
-#recipe .fav.on svg { fill: var(--red-text); }
-#recipe h2 {
-  font-size: var(--fs-recipe-title);
-  line-height: 1.1;
-  color: var(--red-text);
-  font-weight: 600;
-  flex: 1;
-  min-width: 0;
-  margin-left: 12px;
-}
-#recipe .go {
-  min-height: var(--tap);
-  padding: 0 28px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--red);
-  color: #fff;
-  font-family: var(--font-ui);
-  font-size: var(--fs-button);
-  font-weight: 600;
-  box-shadow: var(--magnet-shadow);
-}
-#recipe .go:active { transform: translateY(2px); box-shadow: none; }
-/* ingredient rows; a long recipe never spills out of the card */
-#recipe ul { list-style: none; max-height: 300px; overflow-y: auto; }
-#recipe li {
-  min-height: 50px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--fs-recipe-item);
-  line-height: 1.15;
-}
-#recipe li:active { background: rgba(255, 207, 74, .25); }
-#recipe li .box {
+/* ---------- recipe popup: the taped, lined index card, opened from the שייק magnet ---------- */
+.recipe-card {
   position: relative;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
+  width: 980px;
+  height: 600px;
+  padding: 0 40px;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 61px, var(--rule) 61px, var(--rule) 62px);
+  background-position: 0 128px;
+  transform: rotate(-.5deg);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .35);
+  font-family: var(--font-hand);
+  color: var(--ink);
+  touch-action: none;
+  animation: cardIn .18s ease-out;
 }
-#recipe li .check { position: absolute; left: 0; top: -8px; width: 40px; height: 40px; }
-#recipe li .name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
-#recipe li .amount { flex: none; font-weight: 600; margin-right: 6px; }
-#recipe li.on .name,
-#recipe li.on .amount {
-  text-decoration: line-through;
-  text-decoration-color: var(--red);
-  text-decoration-thickness: 3px;
-  opacity: .6;
+.recipe-card .tape {
+  position: absolute; top: -16px; left: 430px; width: 120px; height: 32px;
+  background: var(--tape); transform: rotate(-4deg);
 }
-/* footer: cart sticker, recipe dots, portion ×½ / ×1 / ×2 */
-#recipe .foot {
-  position: absolute; left: 10px; right: 10px; bottom: 0; height: 56px;
+.recipe-card .close {
+  position: absolute; left: 28px; top: 28px; min-height: 60px; padding: 0 28px;
+  border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink);
+  font-family: var(--font-ui); font-size: 28px; font-weight: 600;
+}
+.recipe-card .head {
+  position: absolute; right: 36px; left: 200px; top: 28px; height: 60px;
+  display: flex; align-items: center;
+}
+.recipe-card .fav { flex: none; width: 60px; height: 60px; border: 0; background: none; padding: 8px; }
+.recipe-card .fav svg { width: 44px; height: 44px; fill: none; stroke: var(--red-text); stroke-width: 2; }
+.recipe-card .fav.on svg { fill: var(--red-text); }
+.recipe-card h2 {
+  flex: 1; min-width: 0; margin-right: 4px;
+  font-size: 46px; line-height: 1.1; font-weight: 600; color: var(--red-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.recipe-card .go {
+  flex: none; min-height: 60px; padding: 0 32px; border: 0; border-radius: 999px;
+  background: var(--red); color: #fff; box-shadow: var(--magnet-shadow);
+  font-family: var(--font-ui); font-size: 30px; font-weight: 600;
+}
+.recipe-card .go:active { transform: translateY(2px); box-shadow: none; }
+/* ingredient rows: 30px in 62px rows, six fit without scrolling */
+.recipe-card ul { position: absolute; right: 40px; left: 40px; top: 128px; list-style: none; max-height: 372px; overflow-y: auto; }
+.recipe-card li { height: 62px; display: flex; align-items: center; gap: 16px; font-size: 30px; line-height: 1.15; }
+.recipe-card li:active { background: rgba(255, 207, 74, .25); }
+.recipe-card li .box { position: relative; flex: none; width: 38px; height: 38px; border: 2.5px solid var(--ink); border-radius: 7px; }
+.recipe-card li .check { position: absolute; left: -2px; top: -10px; width: 44px; height: 44px; }
+.recipe-card li .name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.recipe-card li .amount { flex: none; font-weight: 600; margin-right: 8px; }
+.recipe-card li.on .name,
+.recipe-card li.on .amount {
+  text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 3px; opacity: .6;
+}
+/* footer: portion ×½ / ×1 / ×2, recipe dots, cart sticker */
+.recipe-card .foot {
+  position: absolute; left: 40px; right: 40px; bottom: 22px; height: 60px;
   display: flex; align-items: center; justify-content: space-between;
 }
-#recipe .to-list {
-  display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 14px;
-  border: 0; background: var(--sticky); color: var(--ink); transform: rotate(-2deg);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .18);
-  font-family: var(--font-hand); font-size: 24px; font-weight: 600; white-space: nowrap;
+.recipe-card .to-list {
+  display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px;
+  border: 0; background: var(--sticky); color: #1F2A44; transform: rotate(-2deg);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, .15);
+  font-family: var(--font-hand); font-size: 26px; font-weight: 600; white-space: nowrap;
 }
-#recipe .to-list svg { width: 26px; height: 26px; color: var(--red-text); flex: none; }
-#recipe .dots { display: flex; }
-#recipe .dot { width: 26px; height: 56px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
-#recipe .dot i { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); opacity: .28; }
-#recipe .dot.cur i { background: var(--red); opacity: 1; }
-#recipe .portion { display: flex; height: 56px; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 3px var(--ink); }
-#recipe .portion button {
-  width: 56px; border: 0; background: none; color: var(--ink);
+.recipe-card .to-list svg { width: 28px; height: 28px; color: var(--red); flex: none; }
+.recipe-card .dots { display: flex; }
+.recipe-card .dot { width: 32px; height: 56px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.recipe-card .dot i { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); opacity: .25; }
+.recipe-card .dot.cur i { background: var(--red); opacity: 1; }
+.recipe-card .portion { display: flex; height: 56px; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 3px var(--ink); }
+.recipe-card .portion button {
+  width: 64px; border: 0; background: none; color: var(--ink);
   font-family: var(--font-ui); font-size: 24px; font-weight: 700;
 }
-#recipe .portion .on { background: var(--ink); color: var(--paper); }
+.recipe-card .portion .on { background: var(--ink); color: var(--paper); }
 
 /* ---------- polaroid (left = RTL end) ---------- */
 #photo {
@@ -360,14 +362,22 @@ button:active { transform: scale(.97); }
   position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
   font-family: var(--font-ui); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink); white-space: nowrap;
 }
+#shake::after { margin-top: 4px; } /* label under the larger magnet, like the others */
 #dark { top: 40px; background: #1F2A44; color: #FFE08A; } /* screen off: dark, apart from the rest */
-#shop { bottom: 216px; }
+/* the שייק magnet: red, larger, with the recipe's progress */
+#shake { left: 12px; top: 430px; width: 68px; height: 68px; background: var(--red); color: #fff; }
+#shake svg { width: 34px; height: 34px; }
+#shake .badge {
+  position: absolute; top: -6px; right: -8px; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 13px;
+  background: var(--sun); color: #1F2A44; font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+#shop { top: 540px; }
 #shop .badge {
   position: absolute; top: -6px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px;
   background: var(--red); color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center;
 }
 #timer {
-  position: absolute; left: 18px; bottom: 128px;
+  position: absolute; left: 18px; top: 628px;
   min-width: var(--tap); height: var(--tap); padding: 0 10px;
   border: 0; border-radius: 28px;
   background: var(--paper); color: var(--ink); box-shadow: var(--magnet-shadow);
@@ -380,7 +390,7 @@ button:active { transform: scale(.97); }
 #timer:active { transform: translateY(2px); box-shadow: none; }
 @keyframes pulse { 50% { transform: scale(1.08); } }
 #timer.soon { animation: pulse 1s ease-in-out infinite; }
-#gear { bottom: 40px; }
+#gear { top: 716px; }
 #gear svg { width: 30px; height: 30px; }
 #blackout { position: absolute; inset: 0; background: #000; z-index: 20; }
 #blackout[hidden] { display: none; }
@@ -551,7 +561,7 @@ body.night {
   background: radial-gradient(120% 90% at 80% 0%, #2B3A4F 0%, #1B2638 60%, #141C2A 100%);
   --paper: #2B3A52; --ink: #E8EEF7; --rule: #3C4F70; --sun: #E6B93A;
   --tape: rgba(150, 110, 120, .55);
-  --red-text: #FF8E9C; --pop: #8CC4FF; --level: #34507A;
+  --red-text: #FF8E9C; --pop: #8CC4FF; --level: #34507A; --storm: #E0773F;
   --magnet-shadow: 0 3px 0 rgba(0, 0, 0, .35);
   --paper-shadow: 0 8px 18px rgba(0, 0, 0, .35);
 }
@@ -564,14 +574,16 @@ body.night #photo .frame { filter: brightness(.7); } /* the photo is the only th
 body.night #photo .empty { background: #22304A; }
 body.night #photo .caption .ago { opacity: 1; font-weight: 600; }
 /* sticky notes: dark paper with yellow writing and a yellow band along the top */
-body.night #sticky { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 6px 12px rgba(0, 0, 0, .18); }
-body.night #recipe .to-list { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 2px 4px rgba(0, 0, 0, .18); }
+body.night #sticky, body.night #daynote { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 6px 12px rgba(0, 0, 0, .3); }
+body.night #sticky.storm { color: #FFB48A; box-shadow: inset 0 6px 0 var(--storm), 0 6px 12px rgba(0, 0, 0, .3); }
+body.night .recipe-card .to-list { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 2px 4px rgba(0, 0, 0, .18); }
 body.night #dark { box-shadow: 0 0 0 2px #5A6C8C; }
 
 /* ---------- screensaver: photo fills the screen, small clock in the corner ---------- */
 body.saver #weather,
 body.saver #sticky,
-body.saver #recipe,
+body.saver #daynote,
+body.saver #days,
 body.saver #overlay,
 body.saver .handle,
 body.saver .side-magnet,

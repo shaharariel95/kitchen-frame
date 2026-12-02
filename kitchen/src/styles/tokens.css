@@ -12,6 +12,7 @@
   --level: #CFE6FB; /* rain water level in the hour magnets */
   --sun: #FFCF4A;
   --sticky: #FFF07A;
+  --storm: #FF8A4C; /* storm note and the ring on storm hours */
   --tape: rgba(255, 180, 190, .75);
   --magnet-shadow: 0 3px 0 rgba(31, 42, 68, .25);
   --paper-shadow: 0 8px 18px rgba(31, 42, 68, .22);

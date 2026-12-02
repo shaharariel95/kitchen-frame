@@ -57,7 +57,7 @@ final class WeatherService {
 
   static String forecastUrl(double lat, double lon) {
     return "https://api.open-meteo.com/v1/forecast?latitude=" + coord(lat) + "&longitude=" + coord(lon)
-        + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index"
+        + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index,wind_gusts_10m"
         + "&current=temperature_2m,weather_code,is_day"
         + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max"
         + "&timezone=Asia%2FJerusalem&forecast_days=7";

@@ -32,14 +32,41 @@ function fire(el, type, x, y) {
 
 describe('recipe view', () => {
   function setup() {
-    document.body.innerHTML = '<div id="recipe"><div class="tape"></div></div><div id="overlay" hidden></div>';
-    const el = document.getElementById('recipe');
+    document.body.innerHTML = '<button id="shake"></button><div id="overlay" hidden></div>';
+    const magnet = document.getElementById('shake');
     const overlay = document.getElementById('overlay');
     const storage = memStorage();
     const ticks = createTicks({ storage, now: () => new Date('2026-12-02T10:00:00'), nightEnd: '06:30' });
-    startRecipes(el, overlay, { recipes, ticks, storage });
-    return { el, overlay, ticks, storage };
+    startRecipes(magnet, overlay, { recipes, ticks, storage });
+    magnet.click();
+    const el = overlay.querySelector('.recipe-card');
+    return { el, magnet, overlay, ticks, storage };
   }
+
+  it('the magnet opens the card; סגירה closes it; ticks show as a badge on the magnet', () => {
+    const { el, magnet, overlay } = setup();
+    expect(overlay.hidden).toBe(false);
+    expect(magnet.querySelector('.badge')).toBeNull();
+    el.querySelectorAll('li')[0].click();
+    el.querySelectorAll('li')[2].click();
+    expect(magnet.querySelector('.badge').textContent).toBe(`2/${recipes[0].ingredients.length}`);
+    el.querySelector('.close').click();
+    expect(overlay.hidden).toBe(true);
+    expect(magnet.querySelector('.badge').textContent).toBe(`2/${recipes[0].ingredients.length}`);
+    magnet.click();
+    overlay.querySelectorAll('.recipe-card li')[0].click();
+    overlay.querySelectorAll('.recipe-card li')[2].click();
+    expect(magnet.querySelector('.badge')).toBeNull();
+  });
+
+  it('סגירה on the steps goes back to the recipe card', () => {
+    const { el, overlay } = setup();
+    el.querySelector('.go').click();
+    expect(overlay.querySelector('.recipe-card')).toBeNull();
+    overlay.querySelector('.close').click();
+    expect(overlay.hidden).toBe(false);
+    expect(overlay.querySelector('.recipe-card h2').textContent).toBe(recipes[0].title);
+  });
 
   it('tap toggles a tick', () => {
     const { el, ticks } = setup();
