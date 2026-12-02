@@ -1,6 +1,26 @@
 // The photo deck: a shuffled, wrapping list of the kiosk's photos.
 
+import { relAge, isClockValid, yearsAgo } from './time.js';
+
 export const photoUrl = (id) => '/api/photo/' + id;
+
+const DATE_FORMAT = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+
+// The polaroid caption: { main, sub }. A dated photo shows its date and how long ago; one taken on
+// this day in an earlier year leads with "היום לפני שנה"; an undated one says when it was added.
+export function photoCaption(item, now) {
+  const valid = isClockValid(now);
+  if (item && item.taken > 0) {
+    const date = DATE_FORMAT.format(new Date(item.taken));
+    if (!valid) return { main: date, sub: '' };
+    if (onThisDay(item.taken, now)) {
+      return { main: `היום ${yearsAgo(now.getFullYear() - new Date(item.taken).getFullYear())}`, sub: date };
+    }
+    return { main: date, sub: relAge(item.taken, now) };
+  }
+  if (item && item.mtime > 0 && valid && isClockValid(new Date(item.mtime))) return { main: `נוספה ${relAge(item.mtime, now)}`, sub: '' };
+  return { main: '', sub: '' };
+}
 
 function shuffle(items, random) {
   const a = items.slice();

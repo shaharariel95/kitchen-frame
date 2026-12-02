@@ -1,11 +1,9 @@
-import { photoUrl } from '../photos.js';
+import { photoUrl, photoCaption } from '../photos.js';
 import { onSettingsChange } from '../settings.js';
-import { relAge, isClockValid } from '../time.js';
 import { attachSwipe } from '../swipe.js';
 
 const EMPTY_RETRY_MS = 15 * 1000;
 const CLEANUP_MS = 1000;
-const DATE_FORMAT = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
 
 const EMPTY_HTML =
   '<div class="empty"><p class="hint">אין עדיין תמונות</p>' +
@@ -16,6 +14,7 @@ const EMPTY_HTML =
 export function startPhotos(el, { deck, settings, onSettings = onSettingsChange }) {
   const frame = el.querySelector('.frame');
   const caption = el.querySelector('.caption');
+  const backdrop = el.querySelector('.backdrop'); // blurred copy behind the screensaver photo
   let photoMin = settings.photoMin;
   let timer = null;
   let cleanup = null;
@@ -35,6 +34,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     clearFrame();
     frame.insertAdjacentHTML('beforeend', EMPTY_HTML);
     caption.textContent = '';
+    if (backdrop) backdrop.removeAttribute('src');
   }
 
   function show(item) {
@@ -48,10 +48,9 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       if (mine !== token) return;
       errors = 0;
       img.classList.add('in');
-      const t = new Date();
-      caption.innerHTML = item.taken > 0
-        ? `${DATE_FORMAT.format(new Date(item.taken))}${isClockValid(t) ? `<span class="ago">${relAge(item.taken, t)}</span>` : ''}`
-        : '';
+      const c = photoCaption(item, new Date());
+      caption.innerHTML = c.main + (c.sub ? `<span class="ago">${c.sub}</span>` : '');
+      if (backdrop) backdrop.src = img.src;
       clearTimeout(cleanup);
       cleanup = setTimeout(() => {
         frame.querySelectorAll('img').forEach((n) => { if (n !== img && (n.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING)) n.remove(); });

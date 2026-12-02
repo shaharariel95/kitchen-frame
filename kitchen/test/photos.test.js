@@ -98,13 +98,19 @@ const loadImg = async (el) => { const img = shownImg(el); img.dispatchEvent(new 
 const noop = () => () => {};
 
 describe('photos view', () => {
-  it('caption is empty when the date taken is unknown', async () => {
+  it('caption says when an undated photo was added (nothing for a 1970 file time)', async () => {
     const el = mountPhoto();
-    const ctl = startPhotos(el, { deck: fakeDeck([{ id: 'b'.repeat(16), mtime: 5, taken: 0 }]), settings: { photoMin: 2 }, onSettings: noop });
+    const ctl = startPhotos(el, { deck: fakeDeck([{ id: 'b'.repeat(16), mtime: Date.now() - 3600000, taken: 0 }]), settings: { photoMin: 2 }, onSettings: noop });
     await flush();
     await loadImg(el);
-    expect(el.querySelector('.caption').textContent).toBe('');
+    expect(el.querySelector('.caption').textContent).toBe('נוספה היום');
     ctl.stop();
+    const el2 = mountPhoto();
+    const ctl2 = startPhotos(el2, { deck: fakeDeck([{ id: 'b'.repeat(16), mtime: 5, taken: 0 }]), settings: { photoMin: 2 }, onSettings: noop });
+    await flush();
+    await loadImg(el2);
+    expect(el2.querySelector('.caption').textContent).toBe('');
+    ctl2.stop();
   });
 
   it('shows the first photo with the date it was taken', async () => {

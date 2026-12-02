@@ -10,7 +10,7 @@ const fixtures = path.join(dir, 'fixtures');
 const photoDir = path.join(fixtures, 'photos');
 
 const PHOTOS = [
-  { id: '0a1b2c3d4e5f6071', file: 'landscape.png' },
+  { id: '0a1b2c3d4e5f6071', file: 'landscape.png', yearAgo: true }, // "on this day" in dev
   { id: '1b2c3d4e5f607182', file: 'portrait.png' },
   { id: '2c3d4e5f60718293', file: 'square.png' },
 ];
@@ -36,7 +36,11 @@ export function fakeApi() {
         if (url.pathname === '/api/photos') {
           const photos = fake === 'nophotos'
             ? []
-            : PHOTOS.map((p) => ({ id: p.id, mtime: Math.floor(fs.statSync(path.join(photoDir, p.file)).mtimeMs) }));
+            : PHOTOS.map((p) => {
+              const t = new Date();
+              const taken = p.yearAgo ? new Date(t.getFullYear() - 1, t.getMonth(), t.getDate(), 12).getTime() : 0;
+              return { id: p.id, mtime: Math.floor(fs.statSync(path.join(photoDir, p.file)).mtimeMs), taken };
+            });
           return json(res, 200, { photos, scanned: Date.now(), reason: photos.length ? null : 'empty' });
         }
 
