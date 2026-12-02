@@ -501,6 +501,19 @@ button:active { transform: scale(.97); }
 .timer-presets { display: grid; grid-template-columns: repeat(3, 220px); gap: 24px; }
 .steps-card .timer-presets .preset { min-height: 96px; font-size: 40px; }
 .timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red-text); }
+.timer-names { display: flex; gap: 16px; }
+.steps-card .timer-names .name { min-width: 150px; min-height: 72px; font-size: 32px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); }
+.steps-card .timer-names .name[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.timer-card .next { flex: none; }
+.timer-list { display: flex; flex-direction: column; gap: 24px; min-width: 640px; }
+.timer-row { display: flex; align-items: center; gap: 28px; font-family: var(--font-ui); }
+.timer-name { font-size: 44px; font-weight: 700; min-width: 170px; }
+.timer-left { font-size: 64px; color: var(--red-text); direction: ltr; flex: 1; }
+#timer .count {
+  position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 14px;
+  background: var(--paper); color: var(--red-text); box-shadow: 0 0 0 2px var(--red);
+  font-style: normal; font-size: 18px; display: flex; align-items: center; justify-content: center;
+}
 
 /* shopping list */
 .shop-items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 14px; margin: 18px 0; }

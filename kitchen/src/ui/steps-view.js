@@ -31,7 +31,14 @@ export function openSteps(overlayEl, recipe, { portion = 1 } = {}) {
       '</div></div>';
     overlayEl.querySelector('.close').addEventListener('click', close);
     const go = overlayEl.querySelector('.timer-go');
-    if (go) go.addEventListener('click', () => document.dispatchEvent(new CustomEvent('kitchen-timer', { detail: minutes(recipe.steps[i]) })));
+    if (go) {
+      go.addEventListener('click', () => {
+        const name = recipe.title.includes('שייק') ? 'שייק' : 'אחר';
+        const ok = document.dispatchEvent(new CustomEvent('kitchen-timer', { cancelable: true, detail: { min: minutes(recipe.steps[i]), name } }));
+        go.textContent = ok ? 'הטיימר רץ' : 'כבר רצים שני טיימרים';
+        go.disabled = true;
+      });
+    }
     overlayEl.querySelector('.prev').addEventListener('click', () => { if (i > 0) { i -= 1; render(); } });
     overlayEl.querySelector('.next').addEventListener('click', () => {
       if (i === last) close(); else { i += 1; render(); }
