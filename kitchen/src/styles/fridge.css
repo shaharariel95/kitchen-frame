@@ -597,6 +597,8 @@ body.night #photo .empty { background: #22304A; }
 body.night #photo .caption .ago { opacity: 1; font-weight: 600; }
 /* sticky notes: dark paper with yellow writing and a yellow band along the top */
 body.night #sticky, body.night #daynote { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 6px 12px rgba(0, 0, 0, .3); }
+/* the frame's WebView drew stray lines through rotated yellow-on-dark text; a layer of its own avoids that */
+body.night #sticky, body.night #daynote { will-change: transform; }
 body.night #sticky.storm { color: #FFB48A; box-shadow: inset 0 6px 0 var(--storm), 0 6px 12px rgba(0, 0, 0, .3); }
 body.night .recipe-card .to-list { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 2px 4px rgba(0, 0, 0, .18); }
 body.night #dark { box-shadow: 0 0 0 2px #5A6C8C; }
