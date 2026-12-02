@@ -11,6 +11,7 @@ const VALIDATORS = {
   photoMin: isMinutes,
   nightStart: isHHMM,
   nightEnd: isHHMM,
+  nightBrightness: (v) => Number.isInteger(v) && v >= 10 && v <= 100 && v % 10 === 0,
   photoOrder: (v) => v === 'shuffle' || v === 'date',
   door: (v) => ['mint', 'sky', 'rose', 'sand'].includes(v),
 };

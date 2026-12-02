@@ -323,6 +323,26 @@ public class KitchenApiTests {
       WeatherService weather = new WeatherService(fetcher, cache, clock);
       LocalApi api = new LocalApi(store, weather);
 
+      // Screen: on/off and the brightness level the page asks for.
+      final List<String> calls = new ArrayList<String>();
+      LocalApi lit = new LocalApi(store, weather).withScreen(new LocalApi.Screen() {
+        @Override public void setDark(boolean dark) { calls.add(dark ? "dark" : "on"); }
+        @Override public void setBrightness(int level) { calls.add("b" + level); }
+      });
+      LocalApi.Response s = lit.handle("/api/screen", q("brightness", "30"));
+      check("screen brightness 30", s.status == 200 && text(s).equals("{\"brightness\":30}"));
+      check("screen brightness 0 and 255", lit.handle("/api/screen", q("brightness", "0")).status == 200
+          && lit.handle("/api/screen", q("brightness", "255")).status == 200);
+      check("screen state off/on", lit.handle("/api/screen", q("state", "off")).status == 200
+          && lit.handle("/api/screen", q("state", "on")).status == 200);
+      check("screen calls in order", calls.toString().equals("[b30, b0, b255, dark, on]"));
+      for (String bad : new String[] {"256", "-1", "", "3.5", "1e2", "abc", "0300"}) {
+        check("screen brightness rejects '" + bad + "'", lit.handle("/api/screen", q("brightness", bad)).status == 400);
+      }
+      check("screen without a screen", api.handle("/api/screen", q("brightness", "30")).status == 400
+          && api.handle("/api/screen", q("state", "on")).status == 400);
+      check("screen calls untouched by bad input", calls.size() == 5);
+
       check("api non-api path", api.handle("/index.html", q()) == null && api.handle("/apix", q()) == null
           && api.handle("/", q()) == null);
 

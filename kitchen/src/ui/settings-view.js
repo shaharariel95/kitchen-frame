@@ -25,6 +25,7 @@ const STEPPERS = {
   photoMin: { show: (v) => `${v} דק׳`, step: (v, d) => stepChoice(PHOTO_CHOICES, v, d) },
   nightStart: { show: (v) => v, step: stepTime },
   nightEnd: { show: (v) => v, step: stepTime },
+  nightBrightness: { show: (v) => String(v), step: (v, d) => Math.min(100, Math.max(10, v + d * 10)) },
 };
 const ORDERS = { shuffle: 'מעורבב', date: 'מהחדשה' };
 // Door swatches use each door's middle enamel colour.
@@ -51,6 +52,7 @@ export function startSettings(gearEl, overlayEl, { load = loadSettings, save = s
         row('שומר מסך אחרי', stepper('screensaverMin', draft.screensaverMin)) +
         row('תמונה חדשה כל', stepper('photoMin', draft.photoMin)) +
         row('מצב לילה', `${stepper('nightStart', draft.nightStart)}<span class="settings-and${draft.nightStart === draft.nightEnd ? ' off' : ''}">${draft.nightStart === draft.nightEnd ? 'כבוי' : 'עד'}</span>${stepper('nightEnd', draft.nightEnd)}`) +
+        row('בהירות בלילה', stepper('nightBrightness', draft.nightBrightness)) +
         row('סדר התמונות', '<span class="seg" data-key="photoOrder">' + Object.keys(ORDERS).map((k) =>
           `<button class="${draft.photoOrder === k ? 'on' : ''}" type="button" data-v="${k}">${ORDERS[k]}</button>`).join('') + '</span>') +
         row('צבע הדלת', '<span class="swatches" data-key="door">' + Object.keys(DOORS).map((k) =>

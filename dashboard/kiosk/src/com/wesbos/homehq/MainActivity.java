@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
   private Thread bootanimThread;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private boolean screenDark; // UI thread only
+  private float brightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE; // page's level, UI thread only
   // Not cleared in onDestroy, so a navigation rebind that has started always finishes.
   private final Handler rebindHandler = new Handler(Looper.getMainLooper());
   private final int[] exitIds = new int[2];
@@ -462,18 +463,38 @@ public class MainActivity extends Activity {
             return System.currentTimeMillis();
           }
         });
-    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken).withScreen((dark) -> runOnUiThread(() -> {
-      // 0 = backlight off while the screen stays awake (touch still wakes the page); -1 = system default.
-      WindowManager.LayoutParams lp = getWindow().getAttributes();
-      lp.screenBrightness = dark ? 0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-      getWindow().setAttributes(lp);
-      Log.i(TAG, dark ? "Screen dark" : "Screen on");
-      // Android only goes down to its minimum brightness; switch this frame's backlight fully off
-      // as root once Android has applied the override. Turning back on needs nothing: removing the
-      // override makes Android write the normal brightness again.
-      screenDark = dark;
-      if (dark) handler.postDelayed(() -> { if (screenDark) runAsRoot("echo 0 > /sys/class/disp/disp/attr/lcdbl", () -> { }); }, 600);
-    }));
+    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken).withScreen(new LocalApi.Screen() {
+      @Override
+      public void setDark(boolean dark) {
+        runOnUiThread(() -> {
+          // 0 = backlight off while the screen stays awake (touch still wakes the page). Back on, the
+          // window returns to the level the page asked for (the system brightness unless it dimmed).
+          screenDark = dark;
+          applyBrightness();
+          Log.i(TAG, dark ? "Screen dark" : "Screen on");
+          // Android only goes down to its minimum brightness; switch this frame's backlight fully off
+          // as root once Android has applied the override. Turning back on needs nothing: a new
+          // window level makes Android write the backlight again.
+          if (dark) handler.postDelayed(() -> { if (screenDark) runAsRoot("echo 0 > /sys/class/disp/disp/attr/lcdbl", () -> { }); }, 600);
+        });
+      }
+
+      @Override
+      public void setBrightness(int level) {
+        runOnUiThread(() -> {
+          brightness = level >= 255 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : level / 255f;
+          Log.i(TAG, "Brightness " + level);
+          if (!screenDark) applyBrightness();
+        });
+      }
+    });
+  }
+
+  /** UI thread: the window's brightness from the dark flag and the page's level. */
+  private void applyBrightness() {
+    WindowManager.LayoutParams lp = getWindow().getAttributes();
+    lp.screenBrightness = screenDark ? 0f : brightness;
+    getWindow().setAttributes(lp);
   }
 
   private WebResourceResponse apiResponse(Uri u, String path) {

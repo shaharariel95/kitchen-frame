@@ -33,6 +33,12 @@ export function fakeApi() {
         const url = new URL(req.url, 'http://localhost');
         const fake = url.searchParams.get('fake');
 
+        // The kiosk's backlight: logged so the dev check can see what the page asks for.
+        if (url.pathname === '/api/screen') {
+          const level = url.searchParams.get('brightness');
+          console.log('[screen]', level !== null ? `brightness=${level}` : `state=${url.searchParams.get('state')}`);
+          return json(res, 200, level !== null ? { brightness: Number(level) } : { screen: url.searchParams.get('state') });
+        }
         if (url.pathname === '/api/photos') {
           const photos = fake === 'nophotos'
             ? []

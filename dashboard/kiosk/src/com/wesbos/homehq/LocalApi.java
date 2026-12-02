@@ -36,9 +36,12 @@ final class LocalApi {
     @Override public long taken(File file) { return 0; }
   };
 
-  /** Turns the backlight off (dark) or back to normal. The kiosk implements it on the UI thread. */
+  /** Turns the backlight off (dark) or back on, and sets its level. The kiosk implements it on the UI thread. */
   interface Screen {
     void setDark(boolean dark);
+
+    /** 0–255 for this window; 255 means the system brightness (no override). */
+    void setBrightness(int level);
   }
 
   private Screen screen = null;
@@ -65,12 +68,25 @@ final class LocalApi {
     if (path.startsWith(PHOTO_PREFIX)) return photo(path.substring(PHOTO_PREFIX.length()));
     if (path.equals("/api/weather")) return weather(query);
     if (path.equals("/api/screen")) {
+      if (query.containsKey("brightness")) {
+        int level = parseLevel(query.get("brightness"));
+        if (screen == null || level < 0) return json(400, "{\"error\":\"bad-brightness\"}");
+        screen.setBrightness(level);
+        return json(200, "{\"brightness\":" + level + "}");
+      }
       String state = query.get("state");
       if (screen == null || !("off".equals(state) || "on".equals(state))) return json(400, "{\"error\":\"bad-state\"}");
       screen.setDark("off".equals(state));
       return json(200, "{\"screen\":" + Json.str(state) + "}");
     }
     return json(404, NOT_FOUND);
+  }
+
+  /** 0–255 from a plain decimal string, or -1. */
+  static int parseLevel(String v) {
+    if (v == null || !v.matches("[0-9]{1,3}")) return -1;
+    int n = Integer.parseInt(v);
+    return n <= 255 ? n : -1;
   }
 
   private Response photoList() {

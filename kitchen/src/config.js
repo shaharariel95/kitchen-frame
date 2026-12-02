@@ -8,6 +8,7 @@ export const DEFAULTS = {
   photoMin: 2,
   nightStart: '18:30',
   nightEnd: '06:30',
+  nightBrightness: 30, // backlight at night, 10–100 on the kiosk's 0–255 scale
   photoOrder: 'shuffle',
   door: 'mint',
 };

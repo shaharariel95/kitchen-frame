@@ -24,6 +24,7 @@ import { startSettings } from './ui/settings-view.js';
 import { startTimer } from './ui/timer-view.js';
 import { startShopping } from './ui/shopping-view.js';
 import { HEART_SVG } from './icons.js';
+import { brightnessFor, createBrightness } from './brightness.js';
 
 const MOON_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -113,9 +114,22 @@ export function mount(root) {
     photos.showPair(p);
   }
   let lastTouchAt = Date.now();
+  // Backlight: dim at night (kiosk /api/screen?brightness=N), full for the night light and after a
+  // wake from the blackout. Called whenever one of those changes.
+  let woke = false;
+  const backlight = createBrightness((n) => apiFetch(`/api/screen?brightness=${n}`).then((r) => { if (!r.ok) throw new Error('screen ' + r.status); }));
+  function dim() {
+    const ov = root.querySelector('#overlay');
+    backlight.update(brightnessFor({
+      night: body.classList.contains('night'),
+      nightLight: !!ov && ov.classList.contains('light'),
+      woke,
+      level: loadSettings().nightBrightness,
+    }));
+  }
   const idle = createIdle({
     delayMs: saverMs(loadSettings()),
-    onSleep: () => { body.classList.add('saver'); maybeThenAndNow(); },
+    onSleep: () => { body.classList.add('saver'); woke = false; dim(); maybeThenAndNow(); },
     onWake: () => { body.classList.remove('saver'); photos.endPair(); greetMorning(); },
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
@@ -127,7 +141,12 @@ export function mount(root) {
   // Screen off: black page + backlight off (kiosk /api/screen). Any touch, the end of night,
   // or a finished timer turns it back on.
   const blackout = root.querySelector('#blackout');
-  const screenOn = () => { if (blackout.hidden) return; blackout.hidden = true; apiFetch('/api/screen?state=on').catch(() => {}); };
+  const screenOn = () => {
+    if (blackout.hidden) return;
+    blackout.hidden = true;
+    woke = true; // full brightness until the screensaver comes back
+    apiFetch('/api/screen?state=on').catch(() => {}).then(dim);
+  };
   root.querySelector('#dark').addEventListener('click', () => {
     if (!overlay.hidden) return;
     blackout.hidden = false;
@@ -136,9 +155,12 @@ export function mount(root) {
   let wasNight = body.classList.contains('night');
   setInterval(() => {
     const night = body.classList.contains('night');
-    if (wasNight && !night) screenOn(); // morning
+    if (wasNight && !night) { screenOn(); woke = false; } // morning
     wasNight = night;
+    dim();
   }, 30 * 1000);
+  onSettingsChange(dim);
+  dim(); // also after a restart or reboot in the night
   // Night light: at night, tapping the clock fills the screen with a soft warm light until tapped.
   root.querySelector('#clock').addEventListener('click', () => {
     if (!body.classList.contains('night') || body.classList.contains('saver') || !overlay.hidden) return;
@@ -153,12 +175,14 @@ export function mount(root) {
     fill();
     const tick = setInterval(fill, 20 * 1000);
     overlay.hidden = false;
+    dim();
     overlay.addEventListener('click', function off() {
       overlay.removeEventListener('click', off);
       clearInterval(tick);
       overlay.classList.remove('light');
       overlay.hidden = true;
       overlay.innerHTML = '';
+      dim();
     });
   });
   // A card left open closes itself after 2 quiet minutes (never the timer alarm or the night light).
