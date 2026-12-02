@@ -38,8 +38,8 @@ describe('hoursFrom', () => {
   });
 
   it('returns fewer hours when data runs out, and [] when now is outside the data', () => {
-    expect(hoursFrom(fixture.forecast, at(3, 22, 0))).toHaveLength(2);
-    expect(hoursFrom(fixture.forecast, at(10, 12, 0))).toEqual([]);
+    expect(hoursFrom(fixture.forecast, at(8, 22, 0))).toHaveLength(2);
+    expect(hoursFrom(fixture.forecast, at(12, 12, 0))).toEqual([]);
   });
 });
 
@@ -152,14 +152,14 @@ describe('weather view', () => {
     w.stop();
   });
 
-  it('good data renders 8 magnets, a yellow current one, and refreshes every 10 min', async () => {
+  it('good data renders 24 magnets, a yellow current one, and refreshes every 10 min', async () => {
     vi.useFakeTimers();
     const [el, sticky] = setup();
     const fetch = vi.fn(async () => resp(200, { ...fixture, stale: false }));
     const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10) });
     await vi.advanceTimersByTimeAsync(0);
     const magnets = el.querySelectorAll('.magnet');
-    expect(magnets).toHaveLength(8);
+    expect(magnets).toHaveLength(24);
     expect(magnets[0].classList.contains('now')).toBe(true);
     expect(magnets[0].textContent).toContain('עכשיו');
     expect(magnets[0].querySelector('svg')).not.toBeNull();

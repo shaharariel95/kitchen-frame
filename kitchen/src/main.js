@@ -53,7 +53,7 @@ export function mount(root) {
     '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<div id="overlay" hidden></div>';
-  startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch });
+  startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   ticks.resetIfNewDay(); // before the first render; Task 10 calls it on every clock tick
   const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });

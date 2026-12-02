@@ -59,7 +59,14 @@ body {
 #weather .magnets {
   display: flex;
   gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px; /* room for the magnet shadow */
+  touch-action: pan-x;
+  scrollbar-width: none;
 }
+#weather .magnets::-webkit-scrollbar { display: none; }
+#weather .magnet { flex: 0 0 64px; }
 .magnet {
   width: 64px;
   height: 124px;
@@ -412,3 +419,14 @@ body.saver.night #clock {
   top: 250px; bottom: auto; right: 0; width: 1280px;
   text-align: center; font-size: 260px; color: #9FB2CC; text-shadow: none;
 }
+
+/* ---------- next days card (tap the weather) ---------- */
+.days { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; margin-top: 4px; }
+.day { display: flex; align-items: center; gap: 28px; font-size: 30px; font-weight: 600; min-height: 62px; }
+.day-name { width: 300px; }
+.day-name small { display: block; font-size: 22px; font-weight: 400; opacity: .7; }
+.day svg { width: 56px; height: 56px; flex: none; }
+.day-temp { width: 220px; font-family: var(--font-ui); }
+.day-temp b { font-size: 38px; }
+.day-rain { color: var(--pin-blue); font-family: var(--font-ui); }
+.days-card { height: 740px; padding-top: 28px; padding-bottom: 24px; }

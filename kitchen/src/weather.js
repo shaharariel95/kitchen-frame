@@ -71,3 +71,30 @@ export function rainAlert(forecast, now) {
   }
   return null;
 }
+
+const WEEKDAY = new Intl.DateTimeFormat('he-IL', { weekday: 'long' });
+const DAY_MONTH = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' });
+
+// The next days from the daily block: [{ label, date, code, max, min, pop }]. Today is "היום",
+// tomorrow "מחר". Days before today are skipped; missing fields give null.
+export function daysFrom(forecast, now) {
+  const d = forecast && forecast.daily;
+  if (!d || !Array.isArray(d.time)) return [];
+  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const pick = (arr, i) => (Array.isArray(arr) && typeof arr[i] === 'number' ? arr[i] : null);
+  const out = [];
+  d.time.forEach((t, i) => {
+    if (typeof t !== 'string' || t < today) return;
+    const date = parseLocal(`${t}T12:00`);
+    const n = out.length;
+    out.push({
+      label: n === 0 ? 'היום' : n === 1 ? 'מחר' : WEEKDAY.format(date),
+      date: DAY_MONTH.format(date),
+      code: pick(d.weather_code, i),
+      max: pick(d.temperature_2m_max, i),
+      min: pick(d.temperature_2m_min, i),
+      pop: pick(d.precipitation_probability_max, i),
+    });
+  });
+  return out;
+}
