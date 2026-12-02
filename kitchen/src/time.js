@@ -45,6 +45,6 @@ export function formatHebrewCalendar(date) {
     const parts = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long' }).formatToParts(date);
     const day = Number((parts.find((p) => p.type === 'day') || {}).value);
     const month = (parts.find((p) => p.type === 'month') || {}).value;
-    return day && month ? `${hebrewNumeral(day)} ${month}` : '';
+    return day && month ? `${hebrewNumeral(day)} ${month.startsWith('ב') ? month : `ב${month}`}` : '';
   } catch (e) { return ''; }
 }

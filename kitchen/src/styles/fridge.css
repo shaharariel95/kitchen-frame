@@ -70,7 +70,7 @@ body {
 .magnet {
   position: relative;
   width: 64px;
-  height: 124px;
+  height: 118px;
   border-radius: 32px;
   background: var(--paper);
   box-shadow: var(--magnet-shadow);
@@ -88,8 +88,9 @@ body {
 #weather .meta {
   display: flex;
   justify-content: space-between;
-  margin-top: 2px;
-  font-size: 18px;
+  margin-top: 4px;
+  font-size: 21px;
+  font-weight: 600;
 }
 #weather .range { font-weight: 600; }
 #weather .updated { font-size: 16px; opacity: .7; }
@@ -487,8 +488,10 @@ body.saver.night #clock { transform: translate(var(--dx, 0), var(--dy, 0)); tran
 #recipe ul { max-height: 338px; overflow-y: auto; }
 #recipe .dots { padding: 10px 0; }
 #recipe .dots i { cursor: pointer; }
-.magnet .pop { position: absolute; bottom: -10px; font-style: normal; font-size: 15px; font-weight: 700;
-  color: var(--paper); background: var(--pin-blue); border-radius: 10px; padding: 1px 6px; }
+/* rain chance sits inside the magnet, under the temperature */
+.magnet .pop { font-style: normal; font-size: 15px; font-weight: 700; color: var(--pin-blue); line-height: 1; margin-top: -2px; }
+.magnet.has-pop { gap: 1px; }
+.magnet.has-pop svg { width: 32px; height: 32px; }
 /* night light: soft warm glow over everything, stays while the screensaver runs */
 .nightlight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #FFD9A0 0%, #F2B26B 55%, #C98642 100%); }
 body.saver #overlay.light { display: flex; }
@@ -497,3 +500,11 @@ body.saver #overlay.light { display: flex; }
   border: 0; background: none; color: var(--red);
   font-family: var(--font-hand); font-size: 20px; font-weight: 600; min-height: 40px;
 }
+
+/* ---------- polish ---------- */
+/* night: the white magnets on the left would glare on the dark door */
+body.night #gear, body.night #timer:not(.running), body.night .side-magnet { filter: brightness(.6); }
+body.night #sticky { filter: brightness(.75); }
+/* screensaver: whole photo on dark instead of cropping portraits to fill the screen */
+body.saver #photo .frame { background: #0E1420; }
+body.saver #photo .frame img { object-fit: contain; }

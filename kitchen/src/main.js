@@ -59,8 +59,9 @@ export function mount(root) {
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
-  ticks.resetIfNewDay(); // before the first render; Task 10 calls it on every clock tick
+  const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second
   const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
+  if (newDay) recipeView.next(); // booted on a new morning: next smoothie of the day
   startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'));
   // Each morning the ticks clear and the card moves on to the next smoothie.

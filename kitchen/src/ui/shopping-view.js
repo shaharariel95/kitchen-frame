@@ -8,7 +8,12 @@ const CART_SVG =
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // The list name for a recipe ingredient: its first word or two, without a trailing (note).
-export const itemName = (name) => name.replace(/\s*\(.*\)$/, '').split(' ').slice(0, 2).join(' ');
+// "בננה בשלה" -> "בננה"; construct-state words ("חמאת שקדים", "שיבולת שועל") keep their second word.
+const PAIR_HEADS = ['חמאת', 'שיבולת', 'מי', 'רסק', 'גבינת', 'שמן', 'קמח', 'פתיתי', 'זרעי'];
+export const itemName = (name) => {
+  const words = name.replace(/\s*\(.*\)$/, '').trim().split(/\s+/);
+  return PAIR_HEADS.includes(words[0]) && words[1] ? `${words[0]} ${words[1]}` : words[0];
+};
 
 // Unique item names from the recipes, then the staples.
 export function shoppingItems(recipes) {
