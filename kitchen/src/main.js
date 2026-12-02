@@ -11,7 +11,7 @@ import '@fontsource/playpen-sans-hebrew/hebrew-600.css';
 import './styles/tokens.css';
 import './styles/fridge.css';
 import { startWeather } from './ui/weather-view.js';
-import { createPhotoDeck, BIRTH } from './photos.js';
+import { createPhotoDeck, BIRTH, thenAndNow } from './photos.js';
 import { startPhotos } from './ui/photo-view.js';
 import { loadSettings, onSettingsChange } from './settings.js';
 import { createIdle } from './idle.js';
@@ -99,11 +99,23 @@ export function mount(root) {
     ov.querySelector('.ok').addEventListener('click', () => { ov.hidden = true; ov.innerHTML = ''; });
     ov.hidden = false;
   }
+  // Once a day, the first screensaver after 10:00 by day opens with "then and now" (?thenNow=1: every time).
+  function maybeThenAndNow() {
+    const t = new Date();
+    const force = PARAMS.get('thenNow') === '1';
+    if (!isClockValid(t) || body.classList.contains('night') || (!force && t.getHours() < 10)) return;
+    const day = t.toDateString();
+    try { if (!force && localStorage.getItem('kitchen.thenNow.v1') === day) return; } catch (e) { return; }
+    const p = thenAndNow(photoDeck.all(), t);
+    if (!p) return;
+    try { localStorage.setItem('kitchen.thenNow.v1', day); } catch (e) { /* shown anyway */ }
+    photos.showPair(p);
+  }
   let lastTouchAt = Date.now();
   const idle = createIdle({
     delayMs: saverMs(loadSettings()),
-    onSleep: () => body.classList.add('saver'),
-    onWake: () => { body.classList.remove('saver'); greetMorning(); },
+    onSleep: () => { body.classList.add('saver'); maybeThenAndNow(); },
+    onWake: () => { body.classList.remove('saver'); photos.endPair(); greetMorning(); },
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
   body.dataset.door = loadSettings().door;

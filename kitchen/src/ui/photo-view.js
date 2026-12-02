@@ -1,4 +1,5 @@
-import { photoUrl, photoCaption } from '../photos.js';
+import { photoUrl, photoCaption, BIRTH } from '../photos.js';
+import { ageText } from '../time.js';
 import { onSettingsChange } from '../settings.js';
 import { attachSwipe } from '../swipe.js';
 
@@ -23,10 +24,12 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   let token = 0; // identifies the photo currently being shown
   let errors = 0; // consecutive photos that failed to load
   let pinned = false; // a long-press keeps the current photo on screen
+  let pair = false; // the then-and-now split screen is up
 
   function clearFrame() {
     clearTimeout(cleanup);
-    frame.querySelectorAll('img, .empty').forEach((n) => n.remove());
+    frame.querySelectorAll('img, .empty, .pair').forEach((n) => n.remove());
+    pair = false;
   }
 
   function showEmpty() {
@@ -40,7 +43,8 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   function show(item) {
     if (!item) return showEmpty();
     const mine = ++token;
-    frame.querySelectorAll('.empty').forEach((n) => n.remove());
+    frame.querySelectorAll('.empty, .pair').forEach((n) => n.remove());
+    pair = false;
     const img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
@@ -84,7 +88,8 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
         console.warn('photos: rescan failed, keeping the current deck', e);
       }
       if (stopped || mine !== epoch) return;
-      if (!first && !pinned) { errors = 0; deck.next(); }
+      // After the then-and-now screen the slideshow carries on from the photo it interrupted.
+      if (!first && !pinned && !pair) { errors = 0; deck.next(); }
       show(deck.current());
       if (deck.size() === 0) delay = Math.min(delay, EMPTY_RETRY_MS);
     } catch (e) {
@@ -105,8 +110,28 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   const detach = attachSwipe(el, { onLeft: () => flip(() => deck.next()), onRight: () => flip(() => deck.prev()) });
   const unsubscribe = onSettings((s) => { photoMin = s.photoMin; });
 
+  // "Then and now": two photos side by side for one photo interval.
+  function showPair(p) {
+    token += 1;
+    clearFrame();
+    const half = (item, label) => {
+      const at = item.taken || item.mtime;
+      const age = at > 0 ? ageText(BIRTH, new Date(at)) : '';
+      return `<figure><img alt="" src="${photoUrl(item.id)}"><figcaption>${label}${age ? `<span>${age}</span>` : ''}</figcaption></figure>`;
+    };
+    frame.insertAdjacentHTML('beforeend', `<div class="pair">${half(p.then, 'לפני שנה')}${half(p.now, 'היום')}</div>`);
+    caption.textContent = '';
+    if (backdrop) backdrop.removeAttribute('src');
+    pair = true;
+    epoch += 1;
+    schedule(photoMin * 60 * 1000);
+  }
+
   tick(true);
   return {
+    showPair,
+    // Back to the normal photo (on wake, the polaroid has no room for two).
+    endPair() { if (pair) { epoch += 1; show(deck.current()); schedule(photoMin * 60 * 1000); } },
     togglePin() {
       pinned = !pinned;
       el.classList.toggle('pinned', pinned);

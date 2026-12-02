@@ -41,6 +41,28 @@ const onThisDay = (taken, now) => {
   return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() < now.getFullYear();
 };
 
+// "Then and now": the photo taken closest to a year before `now` (within 30 days of that date) and
+// one of the five newest photos, at least half a year newer. items: [{ id, taken, mtime }].
+// Returns { then, now } or null when there is no such pair.
+const DAY = 86400000;
+export function thenAndNow(items, now, random = Math.random) {
+  const target = new Date(now.getTime());
+  target.setFullYear(now.getFullYear() - 1);
+  let then = null;
+  let best = Infinity;
+  for (const p of items) {
+    if (!(p.taken > 0)) continue;
+    const d = Math.abs(p.taken - target);
+    if (d <= 30 * DAY && d < best) { best = d; then = p; }
+  }
+  if (!then) return null;
+  const when = (p) => p.taken || p.mtime || 0;
+  const newest = items.filter((p) => p.id !== then.id && when(p) - then.taken >= 180 * DAY && when(p) <= now.getTime())
+    .sort((a, b) => when(b) - when(a)).slice(0, 5);
+  if (!newest.length) return null;
+  return { then, now: newest[Math.floor(random() * newest.length)] };
+}
+
 // order(): 'shuffle' (default) or 'date' (newest first). In shuffle, photos taken on this day in
 // earlier years come first when the deck is first filled.
 export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Math.random, order: orderMode = () => 'shuffle', now = () => new Date() } = {}) {
@@ -91,5 +113,6 @@ export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Ma
       return item(index);
     },
     reason: () => why,
+    all: () => [...info].map(([id, v]) => ({ id, ...v })),
   };
 }
