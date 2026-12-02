@@ -558,3 +558,4 @@ body.saver #photo .caption {
 }
 body.saver #photo .caption .ago { color: #fff; }
 body.saver.night #photo .caption { display: none; }
+#overlay { z-index: 5; }

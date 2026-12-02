@@ -145,7 +145,9 @@ export function mount(root) {
       e.stopPropagation();
     }
   };
-  for (const type of ['pointerdown', 'touchstart', 'mousedown']) document.addEventListener(type, onStart, { capture: true, passive: false });
+  // Only real touches: the WebView's compatibility mousedown arrives after a tap has ended and
+  // would wake the screensaver that the tap just opened.
+  for (const type of ['pointerdown', 'touchstart']) document.addEventListener(type, onStart, { capture: true, passive: false });
   document.addEventListener('click', (e) => {
     if (Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); }
   }, { capture: true });
