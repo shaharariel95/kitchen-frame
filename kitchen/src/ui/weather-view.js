@@ -2,6 +2,7 @@ import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents, bestT
 import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION } from '../config.js';
 import { isClockValid, formatHebrewCalendar } from '../time.js';
+import { holidayNote } from '../holidays.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
 const RETRY_FIRST_MS = 15 * 1000;
@@ -75,12 +76,19 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   let scrolledAt = 0;
   let summaryText = '';
 
+  function note(text) {
+    stickyEl.innerHTML = `<span>${text}</span>`;
+    stickyEl.classList.toggle('long', text.length > 14);
+    stickyEl.hidden = false;
+  }
+
   function render(stale) {
     const t = now();
     lastStale = stale;
     if (!last || !isClockValid(t)) { // nothing yet, or the 1970 clock before network time
       el.innerHTML = `<div class="magnets">${placeholders()}</div>`;
-      stickyEl.hidden = true;
+      const hol = isClockValid(t) ? holidayNote(t) : '';
+      if (hol) note(hol); else stickyEl.hidden = true;
       return;
     }
     const hours = hoursFrom(last.forecast, t, HOURS);
@@ -106,7 +114,9 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
     const rain = rainAlert(last.forecast, t);
     const hint = dayHint(last.forecast, t);
     const best = bestText(last.forecast, t);
-    // Rain first, then the best time to go out, then the dressing hint.
+    const sun = days[0] && days[0].sunset ? days[0].sunset.split(':') : null;
+    const hol = holidayNote(t, sun ? new Date(t.getFullYear(), t.getMonth(), t.getDate(), +sun[0], +sun[1]) : null);
+    // Rain first, then the best time to go out, then a holiday, then the dressing hint.
     if (rain) {
       const text = rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם מ־${pad2(rain.getHours())}:00`;
       stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>`;
@@ -117,10 +127,10 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
       stickyEl.innerHTML = `<span>${label}<br><b dir="ltr">${range}</b></span>`;
       stickyEl.classList.add('long');
       stickyEl.hidden = false;
+    } else if (hol) {
+      note(hol);
     } else if (hint) {
-      stickyEl.innerHTML = `<span>${hint}</span>`;
-      stickyEl.classList.toggle('long', hint.length > 14);
-      stickyEl.hidden = false;
+      note(hint);
     } else {
       stickyEl.hidden = true;
     }

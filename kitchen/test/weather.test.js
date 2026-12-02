@@ -126,7 +126,7 @@ describe('weather view', () => {
     const magnets = el.querySelectorAll('.magnet');
     expect(magnets).toHaveLength(8);
     expect([...magnets].every((m) => m.textContent.includes('—'))).toBe(true);
-    expect(sticky.hidden).toBe(true);
+    expect(sticky.textContent).toBe('עוד 3 ימים לחנוכה'); // the holiday needs no weather
     await vi.advanceTimersByTimeAsync(14999);
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -182,12 +182,12 @@ describe('weather view', () => {
     expect(sticky.querySelector('svg')).not.toBeNull();
     w.stop();
     const [el2, sticky2] = setup();
-    const cold = dryForecast(); // dry but too cold to go out, and no dressing hint (min above 12)
+    const cold = dryForecast(); // dry but too cold to go out
     cold.hourly.temperature_2m = cold.hourly.temperature_2m.map(() => 13);
     const dry = vi.fn(async () => resp(200, { fetchedAt: 1, stale: false, forecast: cold }));
     const w2 = startWeather(el2, sticky2, { fetch: dry, now: () => at(2, 14, 10) });
     await vi.advanceTimersByTimeAsync(0);
-    expect(sticky2.hidden).toBe(true);
+    expect(sticky2.textContent).toBe('עוד 3 ימים לחנוכה'); // no rain or good hours: the holiday
     w2.stop();
   });
 
