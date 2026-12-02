@@ -38,4 +38,14 @@ describe('settings view', () => {
     g.click();
     expect(o.textContent).toBe('steps');
   });
+
+  it('equal night start and end says the night mode is off, and a step brings "עד" back', () => {
+    document.body.innerHTML = '<button id="g"></button><div id="o" hidden></div>';
+    const o = document.getElementById('o');
+    startSettings(document.getElementById('g'), o, { load: () => ({ ...DEFAULTS, nightStart: '23:00', nightEnd: '23:00' }), save() {} });
+    document.getElementById('g').click();
+    expect(o.querySelector('.settings-and').textContent).toBe('כבוי');
+    o.querySelector('[data-key="nightEnd"] .plus').click();
+    expect(o.querySelector('.settings-and').textContent).toBe('עד');
+  });
 });

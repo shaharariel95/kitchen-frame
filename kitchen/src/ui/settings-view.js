@@ -50,7 +50,7 @@ export function startSettings(gearEl, overlayEl, { load = loadSettings, save = s
         '<div class="settings-rows">' +
         row('שומר מסך אחרי', stepper('screensaverMin', draft.screensaverMin)) +
         row('תמונה חדשה כל', stepper('photoMin', draft.photoMin)) +
-        row('מצב לילה', `${stepper('nightStart', draft.nightStart)}<span class="settings-and">עד</span>${stepper('nightEnd', draft.nightEnd)}`) +
+        row('מצב לילה', `${stepper('nightStart', draft.nightStart)}<span class="settings-and${draft.nightStart === draft.nightEnd ? ' off' : ''}">${draft.nightStart === draft.nightEnd ? 'כבוי' : 'עד'}</span>${stepper('nightEnd', draft.nightEnd)}`) +
         row('סדר התמונות', '<span class="seg" data-key="photoOrder">' + Object.keys(ORDERS).map((k) =>
           `<button class="${draft.photoOrder === k ? 'on' : ''}" type="button" data-v="${k}">${ORDERS[k]}</button>`).join('') + '</span>') +
         row('צבע הדלת', '<span class="swatches" data-key="door">' + Object.keys(DOORS).map((k) =>
