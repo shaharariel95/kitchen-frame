@@ -149,6 +149,7 @@ button:active { transform: scale(.97); }
 #sticky[hidden] { display: none; }
 #sticky.long { font-size: 23px; line-height: 1.25; }
 #sticky svg { width: 52px; height: 52px; flex: none; }
+#sticky b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
 
 /* ---------- recipe: taped, lined index card (right column, below the weather row) ---------- */
 #recipe {
@@ -466,6 +467,7 @@ button:active { transform: scale(.97); }
 }
 
 /* settings: steppers, a two-way toggle and colour swatches */
+.settings-card { height: 720px; } /* six rows plus the buttons */
 .settings-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .settings-row { min-height: 64px; display: flex; align-items: center; gap: 20px; font-size: 30px; font-weight: 600; }
 .settings-label { flex: 1; }
