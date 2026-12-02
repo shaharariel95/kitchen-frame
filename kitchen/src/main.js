@@ -11,11 +11,11 @@ import '@fontsource/playpen-sans-hebrew/hebrew-600.css';
 import './styles/tokens.css';
 import './styles/fridge.css';
 import { startWeather } from './ui/weather-view.js';
-import { createPhotoDeck } from './photos.js';
+import { createPhotoDeck, BIRTH } from './photos.js';
 import { startPhotos } from './ui/photo-view.js';
 import { loadSettings, onSettingsChange } from './settings.js';
 import { createIdle } from './idle.js';
-import { isClockValid, isNight } from './time.js';
+import { isClockValid, isNight, birthdayToday } from './time.js';
 import { startClock } from './ui/clock-view.js';
 import recipes from './recipes.js';
 import { createTicks } from './ticks.js';
@@ -90,7 +90,9 @@ export function mount(root) {
     const ov = root.querySelector('#overlay');
     if (!ov.hidden) return;
     const r = recipeView.current();
-    ov.innerHTML = '<div class="steps-card greet-card"><p class="greet-hello">בוקר טוב!</p>' +
+    const turns = birthdayToday(BIRTH, t);
+    const bday = turns ? `<p class="greet-line greet-bday">יום הולדת שמח! היום היא בת ${turns === 1 ? 'שנה' : turns === 2 ? 'שנתיים' : turns}</p>` : '';
+    ov.innerHTML = '<div class="steps-card greet-card"><p class="greet-hello">בוקר טוב!</p>' + bday +
       `<p class="greet-line">${weather.summary()}</p>` +
       `<p class="greet-line">השייק של היום: ${r ? r.title : ''}</p>` +
       '<div class="steps-nav"><button class="next ok" type="button">יאללה</button></div></div>';
