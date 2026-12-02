@@ -99,9 +99,9 @@ body {
 /* ---------- sticky note (rain alert) ---------- */
 #sticky {
   position: absolute;
-  left: 676px;
+  left: 660px;
   top: 28px;
-  width: 200px;
+  width: 168px;
   padding: 16px 14px 18px;
   display: flex;
   flex-direction: column;
@@ -392,7 +392,7 @@ body.night {
 }
 body.night #clock { color: #F4F1E8; }
 body.night #clock .date { color: #C9D6E8; }
-body.night #weather,
+body.night #weather .magnets,
 body.night #sticky,
 body.night #recipe,
 body.night #photo { filter: brightness(.55) saturate(.8); }
@@ -457,7 +457,7 @@ body.saver #timer:not(.running) { display: none; }
 .timer-presets { display: grid; grid-template-columns: repeat(3, 220px); gap: 24px; }
 .steps-card .timer-presets .preset { min-height: 96px; font-size: 40px; }
 .timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red); }
-#weather .hdate { opacity: .8; }
+#weather .hdate { }
 
 /* ---------- left magnet column: shopping list ---------- */
 .side-magnet {
@@ -508,3 +508,12 @@ body.night #sticky { filter: brightness(.75); }
 /* screensaver: whole photo on dark instead of cropping portraits to fill the screen */
 body.saver #photo .frame { background: #0E1420; }
 body.saver #photo .frame img { object-fit: contain; }
+
+/* today's range + Hebrew date: a small paper label, readable from across the room */
+#weather .meta { justify-content: flex-start; gap: 10px; margin-top: 2px; font-size: 21px; line-height: 1.15; }
+#weather .meta > span:not(:empty) {
+  background: var(--paper); color: var(--ink); border-radius: 8px; padding: 1px 12px;
+  box-shadow: var(--magnet-shadow); font-weight: 700;
+}
+#weather .meta .updated { margin-inline-start: auto; font-weight: 600; opacity: 1; font-size: 17px; }
+body.night #weather .meta > span:not(:empty) { background: #2E3D55; color: #E6EDF7; box-shadow: none; }
