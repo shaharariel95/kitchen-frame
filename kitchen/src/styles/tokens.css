@@ -7,6 +7,9 @@
   --rule: #BFD9F2;
   --red: #E0475B;
   --pin-blue: #2E7DD7;
+  --red-text: #E0475B; /* red used as text (lighter at night) */
+  --pop: #1F63B8; /* rain chance text */
+  --level: #CFE6FB; /* rain water level in the hour magnets */
   --sun: #FFCF4A;
   --sticky: #FFF07A;
   --tape: rgba(255, 180, 190, .75);

@@ -70,8 +70,9 @@ body {
 .magnet {
   position: relative;
   width: 64px;
-  height: 118px;
+  height: 112px;
   border-radius: 32px;
+  overflow: hidden; /* clips the rain level to the rounded magnet */
   background: var(--paper);
   box-shadow: var(--magnet-shadow);
   display: flex;
@@ -84,7 +85,7 @@ body {
 }
 .magnet svg { width: 40px; height: 40px; }
 .magnet b { font-size: var(--fs-temp); font-weight: 700; }
-.magnet.now { background: var(--sun); }
+.magnet.now { background: var(--sun); color: #1F2A44; }
 #weather .meta {
   display: flex;
   justify-content: space-between;
@@ -94,7 +95,7 @@ body {
 }
 #weather .range { font-weight: 600; }
 #weather .updated { font-size: 16px; opacity: .7; }
-.day-uv { color: var(--red); font-family: var(--font-ui); font-size: 24px; }
+.day-uv { color: var(--red-text); font-family: var(--font-ui); font-size: 24px; }
 
 /* ---------- sticky note (rain alert) ---------- */
 #sticky {
@@ -122,13 +123,13 @@ body {
 #recipe {
   position: absolute;
   right: 48px;
-  top: 364px;
+  top: 357px;
   width: 560px;
-  height: 402px;
-  padding: 6px 24px 0;
+  height: 412px; /* head 56 + 6 rows of 50 + footer 56: the longest recipe fits, shadow stays on screen */
+  padding: 0 24px;
   background-color: var(--paper);
-  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 55px, var(--rule) 55px, var(--rule) 56px);
-  background-position: 0 66px;
+  background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 49px, var(--rule) 49px, var(--rule) 50px);
+  background-position: 0 56px;
   transform: rotate(1deg);
   box-shadow: var(--paper-shadow);
   font-family: var(--font-hand);
@@ -136,16 +137,16 @@ body {
 }
 #recipe .tape {
   position: absolute;
-  top: -16px;
+  top: -6px;
   left: 50%;
   margin-left: -60px;
   width: 120px;
-  height: 32px;
+  height: 26px;
   background: var(--tape);
   transform: rotate(-4deg);
 }
 #recipe .head {
-  height: 60px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -153,7 +154,7 @@ body {
 #recipe h2 {
   font-size: var(--fs-recipe-title);
   line-height: 1.1;
-  color: var(--red);
+  color: var(--red-text);
   font-weight: 600;
   flex: 1;
   min-width: 0;
@@ -161,7 +162,7 @@ body {
 }
 #recipe ul { list-style: none; }
 #recipe li {
-  min-height: 56px;
+  min-height: 50px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -193,29 +194,13 @@ body {
   border: 0;
   border-radius: 999px;
   background: var(--red);
-  color: var(--paper);
+  color: #fff;
   font-family: var(--font-ui);
   font-size: var(--fs-button);
   font-weight: 600;
   box-shadow: var(--magnet-shadow);
 }
 #recipe .go:active { transform: translateY(2px); box-shadow: none; }
-#recipe .dots {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -22px;
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-#recipe .dots i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgba(31, 42, 68, .25);
-}
-#recipe .dots i.cur { background: var(--red); }
 
 /* ---------- polaroid (left = RTL end) ---------- */
 #photo {
@@ -281,29 +266,14 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 26px;
+  top: calc(100% - 82px); /* 14px under the photo's bottom edge */
   text-align: center;
   font-family: var(--font-hand);
   font-size: 30px;
+  line-height: 1.1;
 }
 
 /* ---------- gear magnet and overlay ---------- */
-#gear {
-  position: absolute;
-  left: 18px;
-  bottom: 18px;
-  width: var(--tap);
-  height: var(--tap);
-  border: 0;
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--magnet-shadow);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-#gear:active { transform: translateY(2px); box-shadow: none; }
 #gear svg { width: 30px; height: 30px; }
 
 #overlay {
@@ -333,7 +303,7 @@ body {
   box-shadow: 0 14px 30px rgba(0, 0, 0, .35);
   font-family: var(--font-hand);
 }
-.steps-title { font-size: 40px; font-weight: 600; color: var(--red); }
+.steps-title { font-size: 40px; font-weight: 600; color: var(--red-text); }
 .steps-count { margin-top: 6px; font-size: 30px; }
 .steps-text {
   flex: 1;
@@ -350,7 +320,7 @@ body {
   border: 0;
   border-radius: 999px;
   background: var(--red);
-  color: var(--paper);
+  color: #fff;
   font-family: var(--font-ui);
   font-size: 32px;
   font-weight: 600;
@@ -365,7 +335,7 @@ body {
 .settings-row { display: flex; align-items: center; gap: 20px; font-size: 34px; font-weight: 600; }
 .settings-label { flex: 1; }
 .settings-value { min-width: 150px; text-align: center; font-family: var(--font-ui); font-size: 38px; }
-.steps-card .settings-row button {
+.steps-card .stepper button {
   width: 72px; padding: 0; background: var(--paper); color: var(--ink);
   border: 3px solid var(--ink); font-size: 40px;
 }
@@ -392,11 +362,7 @@ body.night {
 }
 body.night #clock { color: #F4F1E8; }
 body.night #clock .date { color: #C9D6E8; }
-body.night #weather .magnets,
-body.night #sticky,
-body.night #recipe,
-body.night #photo { filter: brightness(.55) saturate(.8); }
-body.night #weather .updated { color: #C9D6E8; }
+body.night #photo .frame { filter: brightness(.7); }
 body.night .handle { opacity: .35; }
 
 /* ---------- screensaver: photo fills the screen, small clock in the corner ---------- */
@@ -433,12 +399,12 @@ body.saver.night #clock {
 .day svg { width: 56px; height: 56px; flex: none; }
 .day-temp { width: 220px; font-family: var(--font-ui); }
 .day-temp b { font-size: 38px; }
-.day-rain { color: var(--pin-blue); font-family: var(--font-ui); }
+.day-rain { color: var(--pop); font-family: var(--font-ui); }
 .days-card { height: 740px; padding-top: 28px; padding-bottom: 24px; }
 
 /* ---------- kitchen timer magnet (above the gear) ---------- */
 #timer {
-  position: absolute; left: 18px; bottom: 92px;
+  position: absolute; left: 18px; bottom: 128px;
   min-width: var(--tap); height: var(--tap); padding: 0 10px;
   border: 0; border-radius: 28px;
   background: var(--paper); color: var(--ink); box-shadow: var(--magnet-shadow);
@@ -447,7 +413,7 @@ body.saver.night #clock {
   z-index: 3;
 }
 #timer svg { width: 30px; height: 30px; }
-#timer.running { background: var(--red); color: var(--paper); }
+#timer.running { background: var(--red); color: #fff; }
 #timer:active { transform: translateY(2px); box-shadow: none; }
 /* a running timer stays visible on the screensaver */
 body.saver #timer.running { display: flex; left: 32px; bottom: 32px; }
@@ -455,7 +421,7 @@ body.saver #timer:not(.running) { display: none; }
 .timer-card { align-items: center; justify-content: center; gap: 36px; }
 .timer-presets { display: grid; grid-template-columns: repeat(3, 220px); gap: 24px; }
 .steps-card .timer-presets .preset { min-height: 96px; font-size: 40px; }
-.timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red); }
+.timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red-text); }
 #weather .hdate { }
 
 /* ---------- left magnet column: shopping list ---------- */
@@ -469,10 +435,10 @@ body.saver #timer:not(.running) { display: none; }
 }
 .side-magnet svg { width: 26px; height: 26px; }
 .side-magnet:active { transform: translateY(2px); box-shadow: none; }
-#shop { bottom: 166px; }
+#shop { bottom: 216px; }
 #shop .badge {
   position: absolute; top: -6px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px;
-  background: var(--red); color: var(--paper); font-size: 16px; display: flex; align-items: center; justify-content: center;
+  background: var(--red); color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center;
 }
 body.saver .side-magnet { display: none; }
 .shop-items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 14px; margin: 18px 0; }
@@ -480,32 +446,24 @@ body.saver .side-magnet { display: none; }
   min-height: 60px; padding: 0 22px; font-size: 28px;
   background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: none;
 }
-.steps-card .shop-items .chip.on { background: var(--red); border-color: var(--red); color: var(--paper); }
+.steps-card .shop-items .chip.on { background: var(--red); border-color: var(--red); color: #fff; }
 /* night screensaver clock drifts a little each minute */
 body.saver.night #clock { transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease; }
 /* a long recipe never spills out of the card */
 #recipe ul { max-height: 338px; overflow-y: auto; }
-#recipe .dots { padding: 10px 0; }
-#recipe .dots i { cursor: pointer; }
 /* rain chance sits inside the magnet, under the temperature */
-.magnet .pop { font-style: normal; font-size: 15px; font-weight: 700; color: var(--pin-blue); line-height: 1; margin-top: -2px; }
+.magnet .pop { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pop); line-height: 1; margin-top: -2px; }
 .magnet.has-pop { gap: 1px; }
 .magnet.has-pop svg { width: 32px; height: 32px; }
 /* night light: soft warm glow over everything, stays while the screensaver runs */
 .nightlight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #FFD9A0 0%, #F2B26B 55%, #C98642 100%); }
 body.saver #overlay.light { display: flex; }
-#recipe .to-list {
-  position: absolute; left: 14px; bottom: 6px;
-  border: 0; background: none; color: var(--red);
-  font-family: var(--font-hand); font-size: 20px; font-weight: 600; min-height: 40px;
-}
 
 /* ---------- polish ---------- */
 /* night: the white magnets on the left would glare on the dark door */
-body.night #gear, body.night #timer:not(.running), body.night .side-magnet { filter: brightness(.6); }
-body.night #sticky { filter: brightness(.75); }
 /* screensaver: whole photo on dark instead of cropping portraits to fill the screen */
-body.saver #photo .frame { background: #0E1420; }
+body.saver #photo { background: #0E1420; overflow: hidden; }
+body.saver #photo .frame { background: transparent; }
 body.saver #photo .frame img { object-fit: contain; }
 
 /* today's range + Hebrew date: a small paper label, readable from across the room */
@@ -515,7 +473,6 @@ body.saver #photo .frame img { object-fit: contain; }
   box-shadow: var(--magnet-shadow); font-weight: 700;
 }
 #weather .meta .updated { margin-inline-start: auto; font-weight: 600; opacity: 1; font-size: 17px; }
-body.night #weather .meta > span:not(:empty) { background: #2E3D55; color: #E6EDF7; box-shadow: none; }
 #photo .caption .ago { display: block; font-size: 20px; opacity: .7; margin-top: 2px; }
 #photo.pinned .pin { background: var(--red); transform: scale(1.25); }
 /* door colours (settings) */
@@ -524,26 +481,24 @@ body[data-door="rose"] { --enamel-hi: #FDF4F6; --enamel-mid: #F3DDE4; --enamel-l
 body[data-door="sand"] { --enamel-hi: #FBF7EF; --enamel-mid: #EFE4CF; --enamel-lo: #E2D2B4; }
 .settings-rows { gap: 8px; }
 .settings-row { font-size: 30px; }
-.steps-card .settings-row button { min-height: 60px; }
+.steps-card .stepper button { min-height: 60px; }
 
 /* recipe favourite heart (left of the title) */
 #recipe .fav { flex: none; width: 48px; height: 48px; border: 0; background: none; padding: 6px; margin-left: 4px; }
-#recipe .fav svg { width: 34px; height: 34px; fill: none; stroke: var(--red); stroke-width: 2; }
-#recipe .fav.on svg { fill: var(--red); }
+#recipe .fav svg { width: 34px; height: 34px; fill: none; stroke: var(--red-text); stroke-width: 2; }
+#recipe .fav.on svg { fill: var(--red-text); }
 /* screensaver clock shows the temperature */
-body.saver #clock[data-temp]::after { content: attr(data-temp); margin-inline-start: 22px; font-size: .62em; opacity: .9; }
+body.saver #clock[data-temp]::after { content: attr(data-temp); font-size: .62em; opacity: .9; }
 /* slow gentle zoom on screensaver photos */
 @keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.07); } }
 body.saver #photo .frame img.in { animation: kenburns 90s ease-in-out infinite alternate; }
 /* morning greeting */
 .greet-card { align-items: center; justify-content: center; text-align: center; gap: 26px; }
-.greet-hello { font-family: var(--font-ui); font-size: 96px; font-weight: 700; color: var(--red); }
+.greet-hello { font-family: var(--font-ui); font-size: 96px; font-weight: 700; color: var(--red-text); }
 .greet-line { font-size: 40px; font-weight: 600; line-height: 1.35; }
 .greet-card .steps-nav { width: 360px; }
 
 /* ---------- polish 2 ---------- */
-body.night #recipe .dots i { background: #6E7F99; }
-body.night #recipe .dots i.cur { background: var(--red); }
 #sticky.long { font-size: 23px; line-height: 1.25; }
 button:active { transform: scale(.97); }
 .day.weekend { background: rgba(224, 71, 91, .07); border-radius: 12px; }
@@ -559,15 +514,107 @@ body.saver #photo .caption {
 body.saver #photo .caption .ago { color: #fff; }
 body.saver.night #photo .caption { display: none; }
 #overlay { z-index: 5; }
-/* screensaver temperature: clear of the clock */
-body.saver #clock[data-temp]::after { margin-inline-start: 40px; }
-body.saver.night #clock[data-temp]::after { display: block; margin: 12px 0 0; font-size: .32em; }
+/* screensaver temperature: its own flex item, so bidi can't merge it into the time ("19:3015°") */
+body.saver #clock { display: flex; align-items: baseline; gap: 40px; }
+body.saver.night #clock { flex-direction: column; align-items: center; gap: 12px; }
+body.saver.night #clock[data-temp]::after { font-size: .32em; }
 /* night light shows a soft time and temperature */
 .nightlight { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(120, 66, 20, .55); font-family: var(--font-ui); font-weight: 700; }
 .nl-time { font-size: 200px; line-height: 1; }
 .nl-temp { font-size: 64px; }
 /* screen off */
-#dark { bottom: 240px; }
+#dark { top: 40px; background: #1F2A44; color: #FFE08A; }
+body.night #dark { box-shadow: 0 0 0 2px #5A6C8C; }
 #blackout { position: absolute; inset: 0; background: #000; z-index: 20; }
 #blackout[hidden] { display: none; }
 body.saver #dark { display: none; }
+
+/* ---------- design pass ---------- */
+#gear { bottom: 40px; }
+#gear svg { width: 30px; height: 30px; }
+/* short labels under the left magnets */
+.side-magnet[data-label]::after, #timer::after {
+  content: attr(data-label);
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
+  font-family: var(--font-ui); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink); white-space: nowrap;
+}
+body.saver #timer::after { display: none; }
+/* night: dark paper through tokens (no filters), light text; the photo alone is dimmed */
+body.night {
+  --paper: #2B3A52; --ink: #E8EEF7; --rule: #3C4F70; --sun: #E6B93A;
+  --sticky: #6B5F2A; --tape: rgba(150, 110, 120, .55);
+  --red-text: #FF8E9C; --pop: #8CC4FF; --level: #34507A;
+  --magnet-shadow: 0 3px 0 rgba(0, 0, 0, .35);
+  --paper-shadow: 0 8px 18px rgba(0, 0, 0, .35);
+}
+body.night #photo .empty { background: #22304A; }
+/* rain as a water level inside each hour magnet */
+.magnet > :not(.level) { position: relative; }
+.magnet span, .magnet b { line-height: 1.1; }
+.magnet .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--level); }
+.magnet.now .pop { color: #1F2A44; }
+body.night .magnet.now .level { background: #7FA9D9; }
+/* sunrise / sunset marker between two hours */
+#weather .sun-mark {
+  flex: 0 0 58px; height: 112px; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(#FFE3B0, #F6AE74); color: #5A2E12;
+  font-family: var(--font-ui); font-weight: 700; line-height: 1.1;
+}
+#weather .sun-mark svg { width: 28px; height: 28px; }
+#weather .sun-mark span { font-size: 18px; }
+#weather .sun-mark b { font-size: 18px; }
+body.night #weather .sun-mark { background: linear-gradient(#6B5878, #45394F); color: #FFDDB0; }
+/* recipe footer: cart sticker, dots, portion */
+#recipe ul { max-height: 300px; }
+#recipe .foot {
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+#recipe .to-list {
+  display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 14px;
+  border: 0; background: var(--sticky); color: var(--ink); transform: rotate(-2deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .18);
+  font-family: var(--font-hand); font-size: 24px; font-weight: 600; white-space: nowrap;
+}
+#recipe .to-list svg { width: 26px; height: 26px; color: var(--red-text); flex: none; }
+#recipe .dots { display: flex; }
+#recipe .dot { width: 26px; height: 56px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+#recipe .dot i { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); opacity: .28; }
+#recipe .dot.cur i { background: var(--red); opacity: 1; }
+#recipe .portion { display: flex; height: 56px; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 3px var(--ink); }
+#recipe .portion button {
+  width: 56px; border: 0; background: none; color: var(--ink);
+  font-family: var(--font-ui); font-size: 24px; font-weight: 700;
+}
+#recipe .portion .on { background: var(--ink); color: var(--paper); }
+.portion-note { margin-inline-start: 24px; color: var(--red-text); font-weight: 700; }
+/* screensaver: blurred copy of the photo behind it instead of flat bars */
+#photo .backdrop { display: none; }
+body.saver #photo .backdrop[src] {
+  display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  object-fit: cover; filter: blur(30px) brightness(.5); transform: scale(1.1);
+}
+/* settings: steppers, a two-way toggle and colour swatches */
+.settings-row { min-height: 64px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper .settings-value { min-width: 120px; font-size: 34px; }
+.settings-and { font-size: 30px; }
+.seg { display: flex; }
+.steps-card .seg button {
+  min-height: 60px; padding: 0 26px; border-radius: 0; box-shadow: none;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink); font-size: 28px;
+}
+.steps-card .seg button:first-child { border-radius: 0 999px 999px 0; }
+.steps-card .seg button:last-child { border-radius: 999px 0 0 999px; border-right: 0; }
+.steps-card .seg button.on { background: var(--ink); color: var(--paper); }
+.swatches { display: flex; gap: 18px; padding: 0 8px; }
+.steps-card .swatches .swatch {
+  width: 56px; min-height: 56px; height: 56px; padding: 0; border-radius: 50%;
+  border: 3px solid rgba(31, 42, 68, .3); box-shadow: none;
+}
+.steps-card .swatches .swatch.on { box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px var(--ink); }
+/* the meta labels sit closer under the magnets so the recipe tape clears them */
+#weather .magnets { padding-bottom: 2px; }
+#weather .meta { margin-top: 0; }
+#recipe .tape { top: -4px; height: 24px; }
