@@ -123,3 +123,22 @@ export function dayHint(forecast, now) {
   if (today.pop !== null && today.pop < 20 && today.max !== null && today.max >= 20) return 'יום טוב לתלות כביסה';
   return null;
 }
+
+// Sunrise and sunset inside the hourly row: [{ type: 'sunrise'|'sunset', time, label: 'HH:MM', after }],
+// where `after` is the index of the hour magnet the marker follows (the hour the event falls in).
+// An event earlier in the current hour has already happened and is left out.
+export function sunEvents(forecast, now, hours) {
+  const d = forecast && forecast.daily;
+  if (!d || !hours.length) return [];
+  const out = [];
+  for (const type of ['sunrise', 'sunset']) {
+    for (const s of Array.isArray(d[type]) ? d[type] : []) {
+      if (typeof s !== 'string' || !TIME_RE.test(s)) continue;
+      const time = parseLocal(s);
+      if (time < now) continue;
+      const after = hours.findIndex((h) => time >= h.time && time - h.time < 3600000);
+      if (after >= 0) out.push({ type, time, label: `${pad2(time.getHours())}:${pad2(time.getMinutes())}`, after });
+    }
+  }
+  return out.sort((a, b) => a.time - b.time);
+}

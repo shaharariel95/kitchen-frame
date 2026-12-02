@@ -2,7 +2,7 @@
 const SUN = '#FFB400';
 const CLOUD = '#8FA3C2';
 const CLOUD_LIGHT = '#FFFFFF';
-const INK = '#1F2A44';
+const INK = 'currentColor'; // outlines follow the text colour, so they flip with --ink at night
 const RAIN = '#2E7DD7';
 const BOLT = '#FFCF4A';
 
@@ -72,6 +72,9 @@ export function iconFor(code, isDay) {
       return svg(cloud());
   }
 }
+
+// Small sun for the sunrise/sunset markers in the hourly row.
+export const SUN_SMALL_SVG = svg(sun(24, 24, 8, 7));
 
 export const UMBRELLA_SVG = svg(
   `<path d="M6 25a18 18 0 0 1 36 0Z" fill="${RAIN}" stroke="${INK}" stroke-width="2.5"/>` +

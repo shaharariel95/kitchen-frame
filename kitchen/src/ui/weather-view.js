@@ -1,5 +1,5 @@
-import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint } from '../weather.js';
-import { iconFor, UMBRELLA_SVG } from '../icons.js';
+import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents } from '../weather.js';
+import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION } from '../config.js';
 import { isClockValid, formatHebrewCalendar } from '../time.js';
 
@@ -16,10 +16,18 @@ function placeholders() {
     `<div class="magnet${i === 0 ? ' now' : ''}"><span>\u2014</span><b>\u2014</b></div>`).join('');
 }
 
-function magnetsHtml(hours) {
-  const items = hours.map((h, i) =>
-    `<div class="magnet${i === 0 ? ' now' : ''}${h.pop >= 30 ? ' has-pop' : ''}"><span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b>${h.pop >= 30 ? `<i class="pop">${h.pop}%</i>` : ''}</div>`);
-  while (items.length < MAGNETS) items.push('<div class="magnet"><span>\u2014</span><b>\u2014</b></div>');
+// Each magnet fills from the bottom up to its rain chance (from 10%); the number shows from 30%.
+// Sunrise/sunset markers sit between the hours they fall in and don't count as magnets.
+function magnetsHtml(hours, events = []) {
+  const items = [];
+  hours.forEach((h, i) => {
+    const level = h.pop >= 10 ? `<i class="level" style="height:${Math.min(100, h.pop)}%"></i>` : '';
+    items.push(`<div class="magnet${i === 0 ? ' now' : ''}${h.pop >= 30 ? ' has-pop' : ''}">${level}<span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b>${h.pop >= 30 ? `<i class="pop">${h.pop}%</i>` : ''}</div>`);
+    for (const e of events) {
+      if (e.after === i) items.push(`<div class="sun-mark ${e.type}">${SUN_SMALL_SVG}<span>${e.type === 'sunset' ? 'שקיעה' : 'זריחה'}</span><b>${e.label}</b></div>`);
+    }
+  });
+  for (let n = hours.length; n < MAGNETS; n++) items.push('<div class="magnet"><span>\u2014</span><b>\u2014</b></div>');
   return items.join('');
 }
 
@@ -83,7 +91,7 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
     // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
     const prev = el.querySelector('.magnets');
     const keep = prev && Date.now() - scrolledAt < 30000 ? prev.scrollLeft : 0;
-    el.innerHTML = `<div class="magnets">${hours.length ? magnetsHtml(hours) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
+    el.innerHTML = `<div class="magnets">${hours.length ? magnetsHtml(hours, sunEvents(last.forecast, t, hours)) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
     const row = el.querySelector('.magnets');
     row.scrollLeft = keep;
     row.addEventListener('scroll', () => { scrolledAt = Date.now(); }, { passive: true });
