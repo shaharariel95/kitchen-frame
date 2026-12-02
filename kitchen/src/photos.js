@@ -63,15 +63,31 @@ export function thenAndNow(items, now, random = Math.random) {
   return { then, now: newest[Math.floor(random() * newest.length)] };
 }
 
+// Favourite photo ids, kept in localStorage.
+const FAV_KEY = 'kitchen.favs.v1';
+function loadFavs() {
+  try {
+    const a = JSON.parse(localStorage.getItem(FAV_KEY));
+    return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string' || typeof x === 'number') : []);
+  } catch (e) { return new Set(); }
+}
+function saveFavs(favs) {
+  try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch (e) { /* kept for this session only */ }
+}
+
 // order(): 'shuffle' (default) or 'date' (newest first). In shuffle, photos taken on this day in
-// earlier years come first when the deck is first filled.
+// earlier years come first when the deck is first filled. In shuffle, favourites also come round
+// between the others, about 3 times as often in all, never the same photo twice in a row.
 export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Math.random, order: orderMode = () => 'shuffle', now = () => new Date() } = {}) {
   let order = []; // photo ids, in play order
   const info = new Map(); // id -> { mtime, taken }
   let index = 0;
   let why = null;
+  const favs = loadFavs();
+  let extra = null; // a favourite shown between the others (not its place in `order`)
 
   const item = (i) => (order.length ? { id: order[i], ...info.get(order[i]) } : null);
+  const shown = () => (extra !== null && info.has(extra) ? { id: extra, ...info.get(extra) } : item(index));
 
   // Throws when the scan cannot be fetched: the caller keeps the deck it has and retries later.
   async function refresh() {
@@ -81,6 +97,12 @@ export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Ma
     if (!body || !Array.isArray(body.photos)) throw new Error('photos: bad response');
     const listed = new Map(body.photos.map((p) => [p.id, { mtime: p.mtime, taken: p.taken || 0 }]));
     const currentId = order[index];
+    // Forget favourites whose photo is gone (not when the scan is empty: storage may be missing).
+    if (body.photos.length) {
+      let changed = false;
+      for (const id of [...favs]) if (!listed.has(id)) { favs.delete(id); changed = true; }
+      if (changed) saveFavs(favs);
+    }
     const kept = order.filter((id) => listed.has(id));
     const added = shuffle([...listed.keys()].filter((id) => !order.includes(id)), random);
     const wasEmpty = order.length === 0;
@@ -99,18 +121,40 @@ export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Ma
     why = order.length ? null : (typeof body.reason === 'string' ? body.reason : 'empty');
   }
 
+  function next() {
+    if (!order.length) return null;
+    const was = shown().id;
+    const n = order.length;
+    const f = order.filter((id) => favs.has(id) && id !== was);
+    const nf = order.filter((id) => favs.has(id)).length;
+    // Each extra favourite is drawn with chance 2F/(N+2F): per round of N photos that adds 2F
+    // favourite showings, so each favourite comes round 3 times.
+    if (orderMode() !== 'date' && n > 1 && nf > 0 && nf < n && f.length && random() < (2 * nf) / (n + 2 * nf)) {
+      extra = f[Math.floor(random() * f.length)];
+      return shown();
+    }
+    extra = null;
+    index = (index + 1) % n;
+    if (order[index] === was && n > 1) index = (index + 1) % n;
+    return item(index);
+  }
+
   return {
     refresh,
-    current: () => item(index),
+    current: shown,
     peek: () => (order.length ? item((index + 1) % order.length) : null),
     size: () => order.length,
-    next() {
-      if (order.length) index = (index + 1) % order.length;
-      return item(index);
-    },
+    next,
     prev() {
+      if (extra !== null) { extra = null; return item(index); }
       if (order.length) index = (index - 1 + order.length) % order.length;
       return item(index);
+    },
+    isFav: (id) => favs.has(id),
+    toggleFav(id) {
+      if (favs.has(id)) favs.delete(id); else favs.add(id);
+      saveFavs(favs);
+      return favs.has(id);
     },
     reason: () => why,
     all: () => [...info].map(([id, v]) => ({ id, ...v })),

@@ -16,6 +16,8 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   const frame = el.querySelector('.frame');
   const caption = el.querySelector('.caption');
   const backdrop = el.querySelector('.backdrop'); // blurred copy behind the screensaver photo
+  const heart = el.querySelector('.heart'); // favourite toggle by the caption
+  let showing = null; // id of the photo on screen
   let photoMin = settings.photoMin;
   let timer = null;
   let cleanup = null;
@@ -38,6 +40,14 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     frame.insertAdjacentHTML('beforeend', EMPTY_HTML);
     caption.textContent = '';
     if (backdrop) backdrop.removeAttribute('src');
+    setHeart(null);
+  }
+
+  function setHeart(id) {
+    showing = id;
+    if (!heart) return;
+    heart.hidden = id === null || !deck.isFav;
+    heart.classList.toggle('on', id !== null && !!deck.isFav && deck.isFav(id));
   }
 
   function show(item) {
@@ -54,6 +64,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       img.classList.add('in');
       const c = photoCaption(item, new Date());
       caption.innerHTML = c.main + (c.sub ? `<span class="ago">${c.sub}</span>` : '');
+      setHeart(item.id);
       if (backdrop) backdrop.src = img.src;
       clearTimeout(cleanup);
       cleanup = setTimeout(() => {
@@ -107,6 +118,14 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     schedule(photoMin * 60 * 1000);
   }
 
+  // The heart is its own button: it never flips, pins or opens the screensaver.
+  if (heart) {
+    heart.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (showing !== null && deck.toggleFav) heart.classList.toggle('on', deck.toggleFav(showing));
+    });
+  }
+
   const detach = attachSwipe(el, { onLeft: () => flip(() => deck.next()), onRight: () => flip(() => deck.prev()) });
   const unsubscribe = onSettings((s) => { photoMin = s.photoMin; });
 
@@ -122,6 +141,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     frame.insertAdjacentHTML('beforeend', `<div class="pair">${half(p.then, 'לפני שנה')}${half(p.now, 'היום')}</div>`);
     caption.textContent = '';
     if (backdrop) backdrop.removeAttribute('src');
+    setHeart(null);
     pair = true;
     epoch += 1;
     schedule(photoMin * 60 * 1000);
