@@ -119,5 +119,6 @@ export function dayHint(forecast, now) {
   if (today.min !== null && today.min <= 12) return 'קר היום: מעיל וכובע לקטנה';
   if (today.max !== null && today.max >= 30) return 'חם היום: הרבה מים וכובע';
   if (today.uv !== null && today.uv >= 6) return 'שמש חזקה: קרם הגנה וכובע';
+  if (today.pop !== null && today.pop < 20 && today.max !== null && today.max >= 20) return 'יום טוב לתלות כביסה';
   return null;
 }

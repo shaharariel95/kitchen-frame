@@ -46,7 +46,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       if (mine !== token) return;
       errors = 0;
       img.classList.add('in');
-      caption.textContent = DATE_FORMAT.format(new Date(item.mtime));
+      caption.textContent = item.taken > 0 ? DATE_FORMAT.format(new Date(item.taken)) : '';
       clearTimeout(cleanup);
       cleanup = setTimeout(() => {
         frame.querySelectorAll('img').forEach((n) => { if (n !== img && (n.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING)) n.remove(); });

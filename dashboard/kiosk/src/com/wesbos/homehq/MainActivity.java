@@ -461,7 +461,7 @@ public class MainActivity extends Activity {
             return System.currentTimeMillis();
           }
         });
-    return new LocalApi(photos, weather);
+    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken);
   }
 
   private WebResourceResponse apiResponse(Uri u, String path) {
@@ -481,7 +481,11 @@ public class MainActivity extends Activity {
     int status = r.status;
     String mime = r.mime;
     InputStream in;
-    if (r.file != null) {
+    byte[] small = r.file != null ? PhotoPrep.forScreen(r.file) : null;
+    if (small != null) {
+      mime = "image/jpeg";
+      in = new ByteArrayInputStream(small);
+    } else if (r.file != null) {
       try {
         in = new FileInputStream(r.file);
       } catch (IOException e) {

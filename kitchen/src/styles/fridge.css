@@ -68,6 +68,7 @@ body {
 #weather .magnets::-webkit-scrollbar { display: none; }
 #weather .magnet { flex: 0 0 64px; }
 .magnet {
+  position: relative;
   width: 64px;
   height: 124px;
   border-radius: 32px;
@@ -457,7 +458,7 @@ body.saver #timer:not(.running) { display: none; }
 .timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red); }
 #weather .hdate { opacity: .8; }
 
-/* ---------- left magnet column: baby log, shopping list ---------- */
+/* ---------- left magnet column: shopping list ---------- */
 .side-magnet {
   position: absolute; left: 18px;
   width: var(--tap); height: var(--tap);
@@ -468,17 +469,12 @@ body.saver #timer:not(.running) { display: none; }
 }
 .side-magnet svg { width: 26px; height: 26px; }
 .side-magnet:active { transform: translateY(2px); box-shadow: none; }
-#baby { bottom: 166px; }
-#shop { bottom: 240px; }
+#shop { bottom: 166px; }
 #shop .badge {
   position: absolute; top: -6px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px;
   background: var(--red); color: var(--paper); font-size: 16px; display: flex; align-items: center; justify-content: center;
 }
 body.saver .side-magnet { display: none; }
-.baby-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
-.baby-row { display: flex; align-items: center; gap: 30px; font-size: 40px; font-weight: 600; }
-.baby-what { flex: 1; }
-.baby-what small { display: block; font-size: 30px; font-weight: 400; opacity: .75; margin-top: 6px; }
 .shop-items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 14px; margin: 18px 0; }
 .steps-card .shop-items .chip {
   min-height: 60px; padding: 0 22px; font-size: 28px;
@@ -491,3 +487,13 @@ body.saver.night #clock { transform: translate(var(--dx, 0), var(--dy, 0)); tran
 #recipe ul { max-height: 338px; overflow-y: auto; }
 #recipe .dots { padding: 10px 0; }
 #recipe .dots i { cursor: pointer; }
+.magnet .pop { position: absolute; bottom: -10px; font-style: normal; font-size: 15px; font-weight: 700;
+  color: var(--paper); background: var(--pin-blue); border-radius: 10px; padding: 1px 6px; }
+/* night light: soft warm glow over everything, stays while the screensaver runs */
+.nightlight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #FFD9A0 0%, #F2B26B 55%, #C98642 100%); }
+body.saver #overlay.light { display: flex; }
+#recipe .to-list {
+  position: absolute; left: 14px; bottom: 6px;
+  border: 0; background: none; color: var(--red);
+  font-family: var(--font-hand); font-size: 20px; font-weight: 600; min-height: 40px;
+}

@@ -21,7 +21,6 @@ import { createTicks } from './ticks.js';
 import { startRecipes } from './ui/recipe-view.js';
 import { startSettings } from './ui/settings-view.js';
 import { startTimer } from './ui/timer-view.js';
-import { startBaby } from './ui/baby-view.js';
 import { startShopping } from './ui/shopping-view.js';
 
 const GEAR_SVG =
@@ -56,7 +55,6 @@ export function mount(root) {
     '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<button id="timer" type="button" aria-label="טיימר"></button>' +
-    '<button id="baby" class="side-magnet" type="button" aria-label="יומן הקטנה"></button>' +
     '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות"></button>' +
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
@@ -77,12 +75,24 @@ export function mount(root) {
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
   startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => idle.wake() });
-  startBaby(root.querySelector('#baby'), root.querySelector('#overlay'));
   startShopping(root.querySelector('#shop'), root.querySelector('#overlay'), { recipes });
-  // A card left open closes itself after 2 quiet minutes (never the timer alarm).
   const overlay = root.querySelector('#overlay');
+  // Night light: at night, tapping the clock fills the screen with a soft warm light until tapped.
+  root.querySelector('#clock').addEventListener('click', () => {
+    if (!body.classList.contains('night') || !overlay.hidden) return;
+    overlay.classList.add('light');
+    overlay.innerHTML = '<div class="nightlight"></div>';
+    overlay.hidden = false;
+    overlay.addEventListener('click', function off() {
+      overlay.removeEventListener('click', off);
+      overlay.classList.remove('light');
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+    });
+  });
+  // A card left open closes itself after 2 quiet minutes (never the timer alarm or the night light).
   setInterval(() => {
-    if (!overlay.hidden && !overlay.querySelector('.stop') && Date.now() - lastTouchAt > 2 * 60 * 1000) {
+    if (!overlay.hidden && !overlay.querySelector('.stop, .nightlight') && Date.now() - lastTouchAt > 2 * 60 * 1000) {
       overlay.hidden = true;
       overlay.innerHTML = '';
     }

@@ -18,7 +18,7 @@ function placeholders() {
 
 function magnetsHtml(hours) {
   const items = hours.map((h, i) =>
-    `<div class="magnet${i === 0 ? ' now' : ''}"><span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b></div>`);
+    `<div class="magnet${i === 0 ? ' now' : ''}"><span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b>${h.pop >= 30 ? `<i class="pop">${h.pop}%</i>` : ''}</div>`);
   while (items.length < MAGNETS) items.push('<div class="magnet"><span>\u2014</span><b>\u2014</b></div>');
   return items.join('');
 }

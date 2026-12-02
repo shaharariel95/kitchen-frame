@@ -7,12 +7,15 @@ const CART_SVG =
   '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6.2"/></svg>';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// Unique item names: the first word or two of each recipe ingredient, then the staples.
+// The list name for a recipe ingredient: its first word or two, without a trailing (note).
+export const itemName = (name) => name.replace(/\s*\(.*\)$/, '').split(' ').slice(0, 2).join(' ');
+
+// Unique item names from the recipes, then the staples.
 export function shoppingItems(recipes) {
   const out = [];
   for (const r of recipes) {
     for (const g of r.ingredients) {
-      const name = g.name.replace(/\s*\(.*\)$/, '').split(' ').slice(0, 2).join(' ');
+      const name = itemName(g.name);
       if (!out.includes(name) && name !== 'מים') out.push(name);
     }
   }
@@ -47,5 +50,11 @@ export function startShopping(magnetEl, overlayEl, { recipes, storage = window.l
   }
 
   magnetEl.addEventListener('click', () => { if (overlayEl.hidden) { overlayEl.hidden = false; render(); } });
+  // The recipe card can add its unticked ingredients ("kitchen-shop-add", detail: names).
+  document.addEventListener('kitchen-shop-add', (e) => {
+    for (const n of e.detail || []) if (n !== 'מים' && !need.includes(n)) need.push(n);
+    save();
+    showMagnet();
+  });
   showMagnet();
 }

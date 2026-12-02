@@ -13,11 +13,11 @@ function shuffle(items, random) {
 
 export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Math.random } = {}) {
   let order = []; // photo ids, in play order
-  const mtimes = new Map();
+  const info = new Map(); // id -> { mtime, taken }
   let index = 0;
   let why = null;
 
-  const item = (i) => (order.length ? { id: order[i], mtime: mtimes.get(order[i]) } : null);
+  const item = (i) => (order.length ? { id: order[i], ...info.get(order[i]) } : null);
 
   // Throws when the scan cannot be fetched: the caller keeps the deck it has and retries later.
   async function refresh() {
@@ -25,13 +25,13 @@ export function createPhotoDeck({ fetch = window.fetch.bind(window), random = Ma
     if (!res.ok) throw new Error('photos: HTTP ' + res.status);
     const body = await res.json();
     if (!body || !Array.isArray(body.photos)) throw new Error('photos: bad response');
-    const listed = new Map(body.photos.map((p) => [p.id, p.mtime]));
+    const listed = new Map(body.photos.map((p) => [p.id, { mtime: p.mtime, taken: p.taken || 0 }]));
     const currentId = order[index];
     const kept = order.filter((id) => listed.has(id));
     const added = shuffle([...listed.keys()].filter((id) => !order.includes(id)), random);
     order = kept.concat(added);
-    mtimes.clear();
-    for (const [id, mtime] of listed) mtimes.set(id, mtime);
+    info.clear();
+    for (const [id, v] of listed) info.set(id, v);
     const at = order.indexOf(currentId);
     index = at >= 0 ? at : 0;
     why = order.length ? null : (typeof body.reason === 'string' ? body.reason : 'empty');

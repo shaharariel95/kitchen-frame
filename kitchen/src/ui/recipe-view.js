@@ -1,3 +1,4 @@
+import { itemName } from './shopping-view.js';
 import { attachSwipe } from '../swipe.js';
 import { openSteps } from './steps-view.js';
 
@@ -41,7 +42,8 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
     el.innerHTML =
       '<div class="tape"></div>' +
       `<div class="head"><h2>${esc(r.title)}</h2><button class="go" type="button">בואו נכין</button></div>` +
-      `<ul>${rows}</ul><div class="dots">${dots}</div>`;
+      `<ul>${rows}</ul><div class="dots">${dots}</div>` +
+      '<button class="to-list" type="button">חסר משהו? לרשימה</button>';
   }
 
   function go(delta) {
@@ -59,6 +61,15 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
   });
 
   el.addEventListener('click', (e) => {
+    if (e.target.closest('.to-list')) {
+      const r = recipes[index];
+      const names = r.ingredients.filter((g, n) => !ticks.isTicked(r.id, n)).map((g) => itemName(g.name));
+      document.dispatchEvent(new CustomEvent('kitchen-shop-add', { detail: names }));
+      const b = e.target.closest('.to-list');
+      b.textContent = names.length ? 'נוסף לרשימה' : 'הכול מסומן';
+      setTimeout(() => { if (b.isConnected) b.textContent = 'חסר משהו? לרשימה'; }, 2500);
+      return;
+    }
     const dot = e.target.closest('.dots i');
     if (dot) { go([...dot.parentNode.children].indexOf(dot) - index); return; }
     if (e.target.closest('.go')) {

@@ -27,6 +27,20 @@ final class LocalApi {
   private final PhotoStore photos;
   private final WeatherService weather;
 
+  /** When a photo was taken (epoch ms), or 0 if unknown. The kiosk reads it from EXIF. */
+  interface PhotoInfo {
+    long taken(File file);
+  }
+
+  private PhotoInfo info = new PhotoInfo() {
+    @Override public long taken(File file) { return 0; }
+  };
+
+  LocalApi withPhotoInfo(PhotoInfo info) {
+    this.info = info;
+    return this;
+  }
+
   LocalApi(PhotoStore photos, WeatherService weather) {
     this.photos = photos;
     this.weather = weather;
@@ -48,7 +62,10 @@ final class LocalApi {
     for (PhotoStore.Photo p : scan.photos) {
       if (!first) b.append(',');
       first = false;
-      b.append("{\"id\":").append(Json.str(p.id)).append(",\"mtime\":").append(p.mtime).append('}');
+      long taken = 0;
+      try { taken = info.taken(p.file); } catch (RuntimeException e) { taken = 0; }
+      b.append("{\"id\":").append(Json.str(p.id)).append(",\"mtime\":").append(p.mtime)
+          .append(",\"taken\":").append(taken).append('}');
     }
     b.append("],\"scanned\":").append(scan.scannedAt).append(",\"reason\":")
         .append(scan.reason == null ? "null" : Json.str(scan.reason)).append('}');

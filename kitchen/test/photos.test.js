@@ -98,9 +98,18 @@ const loadImg = async (el) => { const img = shownImg(el); img.dispatchEvent(new 
 const noop = () => () => {};
 
 describe('photos view', () => {
-  it('shows the first photo with a Hebrew date caption', async () => {
+  it('caption is empty when the date taken is unknown', async () => {
     const el = mountPhoto();
-    const deck = fakeDeck([{ id: 'a'.repeat(16), mtime: new Date(2026, 11, 2, 12).getTime() }]);
+    const ctl = startPhotos(el, { deck: fakeDeck([{ id: 'b'.repeat(16), mtime: 5, taken: 0 }]), settings: { photoMin: 2 }, onSettings: noop });
+    await flush();
+    await loadImg(el);
+    expect(el.querySelector('.caption').textContent).toBe('');
+    ctl.stop();
+  });
+
+  it('shows the first photo with the date it was taken', async () => {
+    const el = mountPhoto();
+    const deck = fakeDeck([{ id: 'a'.repeat(16), mtime: 5, taken: new Date(2026, 11, 2, 12).getTime() }]);
     const ctl = startPhotos(el, { deck, settings: { photoMin: 2 }, onSettings: noop });
     await flush();
     const img = await loadImg(el);
