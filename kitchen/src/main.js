@@ -44,10 +44,10 @@ const apiFetch = (url) => {
   return window.fetch(full, { signal: ctl.signal }).finally(() => clearTimeout(timer));
 };
 
-// Dev/debug: ?debugTimers=1 starts the screensaver after 10 s, ?night=1 forces night mode.
+// Dev/debug: ?debugTimers=1 starts the screensaver after 10 s, ?night=1 / ?night=0 forces night / day.
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG_TIMERS = PARAMS.get('debugTimers') === '1';
-const FORCE_NIGHT = PARAMS.get('night') === '1';
+const FORCE_NIGHT = PARAMS.has('night') ? PARAMS.get('night') === '1' : null;
 const saverMs = (s) => (DEBUG_TIMERS ? 10 * 1000 : s.screensaverMin * 60 * 1000);
 
 export function mount(root) {

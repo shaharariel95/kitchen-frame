@@ -3,7 +3,7 @@ import { loadSettings } from '../settings.js';
 
 // Clock + date, night class, morning tick reset, and a once-a-day reload at 03:00.
 // The 1970 clock before network time shows "—" and changes nothing else.
-export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceNight = false, uptimeMs = () => performance.now(), canReload = () => true }) {
+export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceNight = null, uptimeMs = () => performance.now(), canReload = () => true }) {
   let shown = '';
   function tick() {
     const d = now();
@@ -19,7 +19,7 @@ export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceN
     }
     if (!valid) return;
     const s = loadSettings();
-    document.body.classList.toggle('night', forceNight || isNight(d, s.nightStart, s.nightEnd));
+    document.body.classList.toggle('night', forceNight === null ? isNight(d, s.nightStart, s.nightEnd) : forceNight);
     if (ticks.resetIfNewDay(d)) onNewDay();
     // Clear slow leaks once a day; the uptime guard stops a reload loop within that minute.
     if (d.getHours() === 3 && d.getMinutes() < 30 && uptimeMs() > 60 * 60 * 1000 && canReload()) location.reload();
