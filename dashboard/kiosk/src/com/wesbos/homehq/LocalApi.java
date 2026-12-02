@@ -12,7 +12,7 @@ final class LocalApi {
     final byte[] body;
     final File file;
 
-    private Response(int status, String mime, byte[] body, File file) {
+    Response(int status, String mime, byte[] body, File file) {
       this.status = status;
       this.mime = mime;
       this.body = body;

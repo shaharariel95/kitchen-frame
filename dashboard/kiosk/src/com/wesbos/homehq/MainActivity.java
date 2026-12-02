@@ -44,6 +44,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -466,7 +467,14 @@ public class MainActivity extends Activity {
   private WebResourceResponse apiResponse(Uri u, String path) {
     Map<String, String> query = new HashMap<>();
     for (String name : u.getQueryParameterNames()) query.put(name, u.getQueryParameter(name));
-    LocalApi.Response r = api.handle(path, query);
+    LocalApi.Response r;
+    try {
+      r = api.handle(path, query);
+    } catch (RuntimeException e) {
+      // Never let a bug here escape shouldInterceptRequest: that would crash the kiosk.
+      Log.w(TAG, "Local API failed for " + path, e);
+      r = new LocalApi.Response(500, "application/json", "{\"error\":\"internal\"}".getBytes(StandardCharsets.UTF_8), null);
+    }
     if (r == null) return null;
     Map<String, String> headers = new HashMap<>();
     headers.put("Cache-Control", "no-store");
@@ -479,7 +487,7 @@ public class MainActivity extends Activity {
       } catch (IOException e) {
         status = 404;
         mime = "application/json";
-        in = new ByteArrayInputStream("{\"error\":\"not-found\"}".getBytes());
+        in = new ByteArrayInputStream("{\"error\":\"not-found\"}".getBytes(StandardCharsets.UTF_8));
       }
     } else {
       in = new ByteArrayInputStream(r.body);

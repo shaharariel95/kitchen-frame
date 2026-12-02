@@ -28,7 +28,14 @@ const GEAR_SVG =
 
 // Dev only: forward ?fake=... from the page URL to the fake API (e.g. ?fake=down).
 const FAKE = import.meta.env.DEV ? new URLSearchParams(location.search).get('fake') : null;
-const apiFetch = (url) => window.fetch(FAKE ? `${url}${url.includes('?') ? '&' : '?'}fake=${encodeURIComponent(FAKE)}` : url);
+// Every page request gives up after 40 s, so a hung request can't stall the photo or weather loops.
+// (The kiosk's weather fetch itself times out after ~25 s.)
+const apiFetch = (url) => {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 40 * 1000);
+  const full = FAKE ? `${url}${url.includes('?') ? '&' : '?'}fake=${encodeURIComponent(FAKE)}` : url;
+  return window.fetch(full, { signal: ctl.signal }).finally(() => clearTimeout(timer));
+};
 
 // Dev/debug: ?debugTimers=1 starts the screensaver after 10 s, ?night=1 forces night mode.
 const PARAMS = new URLSearchParams(location.search);
