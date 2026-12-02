@@ -10,11 +10,12 @@ import '@fontsource/playpen-sans-hebrew/hebrew-400.css';
 import '@fontsource/playpen-sans-hebrew/hebrew-600.css';
 import './styles/tokens.css';
 import './styles/fridge.css';
-import { formatClock, formatHebrewDate } from './time.js';
 import { startWeather } from './ui/weather-view.js';
 import { createPhotoDeck } from './photos.js';
 import { startPhotos } from './ui/photo-view.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, onSettingsChange } from './settings.js';
+import { createIdle } from './idle.js';
+import { startClock } from './ui/clock-view.js';
 import recipes from './recipes.js';
 import { createTicks } from './ticks.js';
 import { startRecipes } from './ui/recipe-view.js';
@@ -29,10 +30,16 @@ const GEAR_SVG =
 const FAKE = import.meta.env.DEV ? new URLSearchParams(location.search).get('fake') : null;
 const apiFetch = (url) => window.fetch(FAKE ? `${url}${url.includes('?') ? '&' : '?'}fake=${encodeURIComponent(FAKE)}` : url);
 
-export function mount(root, now = new Date()) {
+// Dev/debug: ?debugTimers=1 starts the screensaver after 10 s, ?night=1 forces night mode.
+const PARAMS = new URLSearchParams(location.search);
+const DEBUG_TIMERS = PARAMS.get('debugTimers') === '1';
+const FORCE_NIGHT = PARAMS.get('night') === '1';
+const saverMs = (s) => (DEBUG_TIMERS ? 10 * 1000 : s.screensaverMin * 60 * 1000);
+
+export function mount(root) {
   root.innerHTML =
     '<div class="handle"></div>' +
-    `<div id="clock">${formatClock(now)}<span class="date">${formatHebrewDate(now)}</span></div>` +
+    '<div id="clock"></div>' +
     '<div id="weather"></div>' +
     '<div id="sticky" hidden></div>' +
     '<div id="recipe"></div>' +
@@ -42,10 +49,35 @@ export function mount(root, now = new Date()) {
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   ticks.resetIfNewDay(); // before the first render; Task 10 calls it on every clock tick
-  startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
+  const recipeView = startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
   startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'));
+  startClock(root.querySelector('#clock'), { ticks, onNewDay: recipeView.redraw, forceNight: FORCE_NIGHT });
+
+  const body = document.body;
+  const idle = createIdle({
+    delayMs: saverMs(loadSettings()),
+    onSleep: () => body.classList.add('saver'),
+    onWake: () => body.classList.remove('saver'),
+  });
+  onSettingsChange((s) => idle.setDelay(saverMs(s)));
+  setInterval(() => idle.tick(), 1000);
+  // Capture phase: a touch that only wakes the screensaver never reaches the page,
+  // and neither does the click the browser fires right after it.
+  let swallowUntil = 0;
+  const onStart = (e) => {
+    if (idle.touch(e) || Date.now() < swallowUntil) {
+      swallowUntil = Date.now() + 700;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  for (const type of ['pointerdown', 'touchstart', 'mousedown']) document.addEventListener(type, onStart, { capture: true, passive: false });
+  document.addEventListener('click', (e) => {
+    if (Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, { capture: true });
   return { ticks };
 }
 
-mount(document.getElementById('app'));
+const app = document.getElementById('app');
+if (app) mount(app);

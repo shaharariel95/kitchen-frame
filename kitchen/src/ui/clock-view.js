@@ -1,0 +1,27 @@
+import { isClockValid, isNight, formatClock, formatHebrewDate } from '../time.js';
+import { loadSettings } from '../settings.js';
+
+// Clock + date, night class, morning tick reset, and a once-a-day reload at 03:00.
+// The 1970 clock before network time shows "—" and changes nothing else.
+export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceNight = false, uptimeMs = () => performance.now() }) {
+  let shown = '';
+  function tick() {
+    const d = now();
+    const valid = isClockValid(d);
+    const text = valid ? `${formatClock(d)}|${formatHebrewDate(d)}` : '—|';
+    if (text !== shown) {
+      shown = text;
+      const [t, date] = text.split('|');
+      el.innerHTML = `${t}<span class="date">${date}</span>`;
+    }
+    if (!valid) return;
+    const s = loadSettings();
+    document.body.classList.toggle('night', forceNight || isNight(d, s.nightStart, s.nightEnd));
+    if (ticks.resetIfNewDay(d)) onNewDay();
+    // Clear slow leaks once a day; the uptime guard stops a reload loop within that minute.
+    if (d.getHours() === 3 && d.getMinutes() === 0 && uptimeMs() > 5 * 60 * 1000) location.reload();
+  }
+  tick();
+  const id = setInterval(tick, 1000);
+  return { stop: () => clearInterval(id), tick };
+}

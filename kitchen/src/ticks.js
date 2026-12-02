@@ -30,14 +30,16 @@ export function createTicks({ storage = defaultStorage(), now = () => new Date()
 
   function resetIfNewDay(at) {
     const day = today(at);
-    if (!day) return; // clock not trustworthy: never clear
+    if (!day) return false; // clock not trustworthy: never clear
     if (state.day === null) {
       state.day = day;
       save();
     } else if (day > state.day) {
       state = { day, ticked: {} };
       save();
+      return true;
     }
+    return false;
   }
 
   const list = (id) => (Array.isArray(state.ticked[id]) ? state.ticked[id] : []);
