@@ -19,8 +19,15 @@ describe('settings view', () => {
     g.click();
     o.querySelector('[data-key="screensaverMin"] .plus').click(); // 15 -> 30
     o.querySelector('[data-key="nightStart"] .minus').click(); // 18:30 -> 18:15
+    o.querySelector('[data-key="nightEnd"] .plus').click(); // 06:30 -> 06:45
+    o.querySelector('[data-key="photoOrder"] [data-v="date"]').click();
+    o.querySelector('[data-key="door"] [data-v="rose"]').click();
+    expect(o.querySelector('.swatch.on').dataset.v).toBe('rose');
+    expect(o.querySelector('.seg .on').textContent).toBe('מהחדשה');
+    // night start and end share one row
+    expect(o.querySelector('[data-key="nightStart"]').parentNode).toBe(o.querySelector('[data-key="nightEnd"]').parentNode);
     o.querySelector('.save').click();
-    expect(saved).toEqual([{ ...DEFAULTS, screensaverMin: 30, nightStart: '18:15' }]);
+    expect(saved).toEqual([{ ...DEFAULTS, screensaverMin: 30, nightStart: '18:15', nightEnd: '06:45', photoOrder: 'date', door: 'rose' }]);
     expect(o.hidden).toBe(true);
 
     g.click();
