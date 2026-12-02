@@ -1,7 +1,7 @@
-import { fetchWeather, hoursFrom, rainAlert, daysFrom } from '../weather.js';
+import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint } from '../weather.js';
 import { iconFor, UMBRELLA_SVG } from '../icons.js';
 import { LOCATION } from '../config.js';
-import { isClockValid } from '../time.js';
+import { isClockValid, formatHebrewCalendar } from '../time.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
 const RETRY_FIRST_MS = 15 * 1000;
@@ -36,12 +36,15 @@ function openDays(overlayEl, days) {
   const close = () => { overlayEl.hidden = true; overlayEl.innerHTML = ''; };
   overlayEl.innerHTML =
     '<div class="steps-card days-card"><button class="close" type="button">סגירה</button>' +
-    '<p class="steps-title">התחזית לימים הקרובים</p><div class="days">' +
+    '<p class="steps-title">התחזית לימים הקרובים</p>' +
+    (days[0].sunrise ? `<p class="steps-count">זריחה ${days[0].sunrise}, שקיעה ${days[0].sunset}</p>` : '') +
+    '<div class="days">' +
     days.map((d) =>
       `<div class="day"><span class="day-name">${d.label}<small>${d.date}</small></span>` +
       `${d.code === null ? '' : iconFor(d.code, true)}` +
       `<span class="day-temp"><b>${deg(d.max)}</b> ${deg(d.min)}</span>` +
-      `<span class="day-rain">${d.pop === null ? '' : `גשם ${d.pop}%`}</span></div>`).join('') +
+      `<span class="day-rain">${d.pop === null ? '' : `גשם ${d.pop}%`}</span>` +
+      `<span class="day-uv">${d.uv !== null && d.uv >= 6 ? `UV ${Math.round(d.uv)}` : ''}</span></div>`).join('') +
     '</div></div>';
   overlayEl.querySelector('.close').addEventListener('click', close);
   overlayEl.hidden = false;
@@ -53,6 +56,7 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
   let failures = 0;
   let last = null; // last good payload
   let lastStale = false;
+  let scrolledAt = 0;
 
   function render(stale) {
     const t = now();
@@ -63,11 +67,25 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
       return;
     }
     const hours = hoursFrom(last.forecast, t, HOURS);
-    const ago = stale ? `<div class="updated">${agoText(t.getTime() - last.fetchedAt)}</div>` : '';
-    el.innerHTML = `<div class="magnets">${hours.length ? magnetsHtml(hours) : placeholders()}</div>${ago}`;
+    const today = daysFrom(last.forecast, t)[0];
+    const range = today && today.min !== null && today.max !== null
+      ? `<span class="range">היום ${Math.round(today.min)}°–${Math.round(today.max)}°</span>` : '<span></span>';
+    const ago = stale ? `<span class="updated">${agoText(t.getTime() - last.fetchedAt)}</span>` : '';
+    // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
+    const prev = el.querySelector('.magnets');
+    const keep = prev && Date.now() - scrolledAt < 30000 ? prev.scrollLeft : 0;
+    el.innerHTML = `<div class="magnets">${hours.length ? magnetsHtml(hours) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
+    const row = el.querySelector('.magnets');
+    row.scrollLeft = keep;
+    row.addEventListener('scroll', () => { scrolledAt = Date.now(); }, { passive: true });
     const rain = rainAlert(last.forecast, t);
+    const hint = dayHint(last.forecast, t);
     if (rain) {
-      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>גשם מ־${pad2(rain.getHours())}:00</span>`;
+      const text = rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם מ־${pad2(rain.getHours())}:00`;
+      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>`;
+      stickyEl.hidden = false;
+    } else if (hint) {
+      stickyEl.innerHTML = `<span>${hint}</span>`;
       stickyEl.hidden = false;
     } else {
       stickyEl.hidden = true;
@@ -102,8 +120,8 @@ export function startWeather(el, stickyEl, { fetch = window.fetch.bind(window), 
         delay = Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS);
         render(true);
       }
-    } catch {
-      // fall through: the next attempt must still be scheduled
+    } catch (e) {
+      console.warn('weather update failed', e); // the next attempt is still scheduled below
     } finally {
       if (!stopped) timer = setTimeout(tick, delay);
     }

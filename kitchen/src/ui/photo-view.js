@@ -49,7 +49,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       caption.textContent = DATE_FORMAT.format(new Date(item.mtime));
       clearTimeout(cleanup);
       cleanup = setTimeout(() => {
-        frame.querySelectorAll('img').forEach((n) => { if (n !== img) n.remove(); });
+        frame.querySelectorAll('img').forEach((n) => { if (n !== img && (n.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING)) n.remove(); });
       }, CLEANUP_MS);
       const upcoming = deck.size() > 1 ? deck.peek() : null;
       if (upcoming) new Image().src = photoUrl(upcoming.id); // warm the cache for the next swap

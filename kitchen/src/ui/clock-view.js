@@ -13,6 +13,9 @@ export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceN
       shown = text;
       const [t, date] = text.split('|');
       el.innerHTML = `${t}<span class="date">${date}</span>`;
+      // Small drift each minute for the night screensaver clock (avoids burn-in).
+      el.style.setProperty('--dx', `${Math.round(Math.random() * 160 - 80)}px`);
+      el.style.setProperty('--dy', `${Math.round(Math.random() * 120 - 60)}px`);
     }
     if (!valid) return;
     const s = loadSettings();

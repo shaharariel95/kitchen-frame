@@ -56,6 +56,16 @@ export function hoursFrom(forecast, now, count = 8) {
       pop: h.precipitation_probability[i],
     });
   }
+  // The "now" magnet uses Open-Meteo's current conditions when they are from this hour.
+  const c = forecast.current;
+  if (out.length && c && typeof c.time === 'string' && typeof c.temperature_2m === 'number') {
+    const ct = parseLocal(c.time);
+    if (now - ct >= 0 && now - ct < 3600000) {
+      out[0].temp = Math.round(c.temperature_2m);
+      if (typeof c.weather_code === 'number') out[0].code = c.weather_code;
+      out[0].isDay = c.is_day === 1;
+    }
+  }
   return out;
 }
 
@@ -94,7 +104,20 @@ export function daysFrom(forecast, now) {
       max: pick(d.temperature_2m_max, i),
       min: pick(d.temperature_2m_min, i),
       pop: pick(d.precipitation_probability_max, i),
+      uv: pick(d.uv_index_max, i),
+      sunrise: typeof (d.sunrise || [])[i] === 'string' ? d.sunrise[i].slice(11, 16) : null,
+      sunset: typeof (d.sunset || [])[i] === 'string' ? d.sunset[i].slice(11, 16) : null,
     });
   });
   return out;
+}
+
+// A short dressing hint for the little one from today's forecast, or null.
+export function dayHint(forecast, now) {
+  const today = daysFrom(forecast, now)[0];
+  if (!today) return null;
+  if (today.min !== null && today.min <= 12) return 'קר היום: מעיל וכובע לקטנה';
+  if (today.max !== null && today.max >= 30) return 'חם היום: הרבה מים וכובע';
+  if (today.uv !== null && today.uv >= 6) return 'שמש חזקה: קרם הגנה וכובע';
+  return null;
 }

@@ -50,11 +50,16 @@ final class WeatherService {
     this.clock = clock;
   }
 
+  /** Cache file name tied to the requested fields, so changing the request starts a fresh cache. */
+  static String cacheName() {
+    return "weather-" + Integer.toHexString(forecastUrl(0, 0).hashCode()) + ".json";
+  }
+
   static String forecastUrl(double lat, double lon) {
     return "https://api.open-meteo.com/v1/forecast?latitude=" + coord(lat) + "&longitude=" + coord(lon)
         + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
         + "&current=temperature_2m,weather_code,is_day"
-        + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"
+        + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max"
         + "&timezone=Asia%2FJerusalem&forecast_days=7";
   }
 

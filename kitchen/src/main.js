@@ -21,6 +21,8 @@ import { createTicks } from './ticks.js';
 import { startRecipes } from './ui/recipe-view.js';
 import { startSettings } from './ui/settings-view.js';
 import { startTimer } from './ui/timer-view.js';
+import { startBaby } from './ui/baby-view.js';
+import { startShopping } from './ui/shopping-view.js';
 
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -54,6 +56,8 @@ export function mount(root) {
     '<div id="photo"><div class="pin"></div><div class="frame"></div><div class="caption"></div></div>' +
     `<button id="gear" type="button" aria-label="הגדרות">${GEAR_SVG}</button>` +
     '<button id="timer" type="button" aria-label="טיימר"></button>' +
+    '<button id="baby" class="side-magnet" type="button" aria-label="יומן הקטנה"></button>' +
+    '<button id="shop" class="side-magnet" type="button" aria-label="רשימת קניות"></button>' +
     '<div id="overlay" hidden></div>';
   startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), { fetch: apiFetch, overlayEl: root.querySelector('#overlay') });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
@@ -65,6 +69,7 @@ export function mount(root) {
   startClock(root.querySelector('#clock'), { ticks, onNewDay: recipeView.next, forceNight: FORCE_NIGHT });
 
   const body = document.body;
+  let lastTouchAt = Date.now();
   const idle = createIdle({
     delayMs: saverMs(loadSettings()),
     onSleep: () => body.classList.add('saver'),
@@ -72,6 +77,16 @@ export function mount(root) {
   });
   onSettingsChange((s) => idle.setDelay(saverMs(s)));
   startTimer(root.querySelector('#timer'), root.querySelector('#overlay'), { onAlarm: () => idle.wake() });
+  startBaby(root.querySelector('#baby'), root.querySelector('#overlay'));
+  startShopping(root.querySelector('#shop'), root.querySelector('#overlay'), { recipes });
+  // A card left open closes itself after 2 quiet minutes (never the timer alarm).
+  const overlay = root.querySelector('#overlay');
+  setInterval(() => {
+    if (!overlay.hidden && !overlay.querySelector('.stop') && Date.now() - lastTouchAt > 2 * 60 * 1000) {
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+    }
+  }, 10 * 1000);
   // A plain tap on the photo (not a swipe) goes straight to the full-screen photos.
   const photoEl = root.querySelector('#photo');
   let down = null;
@@ -86,6 +101,7 @@ export function mount(root) {
   // and neither does the click the browser fires right after it.
   let swallowUntil = 0;
   const onStart = (e) => {
+    lastTouchAt = Date.now();
     if (idle.touch(e) || Date.now() < swallowUntil) {
       swallowUntil = Date.now() + 700;
       e.preventDefault();

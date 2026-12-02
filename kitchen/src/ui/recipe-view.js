@@ -59,6 +59,8 @@ export function startRecipes(el, overlayEl, { recipes, ticks, storage = defaultS
   });
 
   el.addEventListener('click', (e) => {
+    const dot = e.target.closest('.dots i');
+    if (dot) { go([...dot.parentNode.children].indexOf(dot) - index); return; }
     if (e.target.closest('.go')) {
       openSteps(overlayEl, recipes[index]);
       return;

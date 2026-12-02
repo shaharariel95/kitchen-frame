@@ -56,11 +56,11 @@ export function startTimer(magnetEl, overlayEl, { onAlarm = () => {}, now = () =
     setTimeout(() => { if (beepId) clearInterval(beepId); beepId = null; }, 2 * 60 * 1000); // stop beeping after 2 min
   }
 
-  function start(min) {
+  function start(min, keepOverlay = false) {
     // Created inside the tap, so the WebView allows sound later.
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
     endsAt = now() + min * 60 * 1000;
-    close();
+    if (!keepOverlay) close();
     showMagnet();
     clearInterval(tickId);
     tickId = setInterval(() => { if (now() >= endsAt) ring(); else showMagnet(); }, 1000);
@@ -85,6 +85,7 @@ export function startTimer(magnetEl, overlayEl, { onAlarm = () => {}, now = () =
     overlayEl.hidden = false;
   }
 
+  document.addEventListener('kitchen-timer', (e) => { if (e.detail > 0) start(e.detail, true); });
   magnetEl.addEventListener('click', () => {
     if (!overlayEl.hidden) return;
     if (endsAt === null) openPicker(); else openCancel();

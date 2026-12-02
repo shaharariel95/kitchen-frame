@@ -128,7 +128,7 @@ public class KitchenApiTests {
         "https://api.open-meteo.com/v1/forecast?latitude=31.778&longitude=35.234"
         + "&hourly=temperature_2m,precipitation_probability,weather_code,is_day"
         + "&current=temperature_2m,weather_code,is_day"
-        + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"
+        + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max"
         + "&timezone=Asia%2FJerusalem&forecast_days=7"));
     check("json str escapes", Json.str("a\"b\\c\n\u0001").equals("\"a\\\"b\\\\c\\n\\u0001\""));
     check("https fetcher builds", new HttpsFetcher(TrustRoots.socketFactory(TrustRoots.platformTrustManager())) != null);

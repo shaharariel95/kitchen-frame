@@ -45,6 +45,12 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
   Each morning (end of night mode) the ticks clear and the next smoothie comes up.
 - Photo: swipe to flip, tap for full-screen photos.
 - Timer magnet (above the gear): pick minutes; when time is up the screen wakes and beeps until `עצרו`.
+  Recipe steps that mention minutes have a timer button.
+- Baby magnet: time since the last meal; tap to stamp a meal or a diaper change.
+- Cart magnet: tap items to put them on the shopping list (red); the badge shows how many.
+- Under the magnets: today's low–high and the Hebrew date. The sticky note shows rain, or a
+  dressing hint (cold, hot, strong sun). The days card also shows sunrise, sunset and high UV.
+- Any card left open closes itself after 2 quiet minutes (not the timer alarm).
 
 ## Settings
 

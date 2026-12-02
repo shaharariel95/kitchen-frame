@@ -84,11 +84,15 @@ body {
 .magnet svg { width: 40px; height: 40px; }
 .magnet b { font-size: var(--fs-temp); font-weight: 700; }
 .magnet.now { background: var(--sun); }
-#weather .updated {
-  margin-top: 4px;
-  font-size: 16px;
-  opacity: .7;
+#weather .meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 18px;
 }
+#weather .range { font-weight: 600; }
+#weather .updated { font-size: 16px; opacity: .7; }
+.day-uv { color: var(--red); font-family: var(--font-ui); font-size: 24px; }
 
 /* ---------- sticky note (rain alert) ---------- */
 #sticky {
@@ -451,3 +455,39 @@ body.saver #timer:not(.running) { display: none; }
 .timer-presets { display: grid; grid-template-columns: repeat(3, 220px); gap: 24px; }
 .steps-card .timer-presets .preset { min-height: 96px; font-size: 40px; }
 .timer-done { font-family: var(--font-ui); font-size: 120px; font-weight: 700; color: var(--red); }
+#weather .hdate { opacity: .8; }
+
+/* ---------- left magnet column: baby log, shopping list ---------- */
+.side-magnet {
+  position: absolute; left: 18px;
+  width: var(--tap); height: var(--tap);
+  border: 0; border-radius: 50%;
+  background: var(--paper); color: var(--ink); box-shadow: var(--magnet-shadow);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--font-ui); font-size: 15px; font-weight: 700; line-height: 1;
+}
+.side-magnet svg { width: 26px; height: 26px; }
+.side-magnet:active { transform: translateY(2px); box-shadow: none; }
+#baby { bottom: 166px; }
+#shop { bottom: 240px; }
+#shop .badge {
+  position: absolute; top: -6px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px;
+  background: var(--red); color: var(--paper); font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+body.saver .side-magnet { display: none; }
+.baby-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
+.baby-row { display: flex; align-items: center; gap: 30px; font-size: 40px; font-weight: 600; }
+.baby-what { flex: 1; }
+.baby-what small { display: block; font-size: 30px; font-weight: 400; opacity: .75; margin-top: 6px; }
+.shop-items { flex: 1; display: flex; flex-wrap: wrap; align-content: center; gap: 14px; margin: 18px 0; }
+.steps-card .shop-items .chip {
+  min-height: 60px; padding: 0 22px; font-size: 28px;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: none;
+}
+.steps-card .shop-items .chip.on { background: var(--red); border-color: var(--red); color: var(--paper); }
+/* night screensaver clock drifts a little each minute */
+body.saver.night #clock { transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease; }
+/* a long recipe never spills out of the card */
+#recipe ul { max-height: 338px; overflow-y: auto; }
+#recipe .dots { padding: 10px 0; }
+#recipe .dots i { cursor: pointer; }

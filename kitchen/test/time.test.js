@@ -53,3 +53,10 @@ describe('time', () => {
     expect(s).toMatch(/\u05d3\u05e6\u05de\u05d1\u05e8/); // דצמבר
   });
 });
+
+import { hebrewNumeral, formatHebrewCalendar } from '../src/time.js';
+import { it as it2, expect as expect2 } from 'vitest';
+it2('hebrew numerals and calendar date', () => {
+  expect2([1, 11, 15, 16, 20, 30].map(hebrewNumeral)).toEqual(['א׳', 'י״א', 'ט״ו', 'ט״ז', 'כ׳', 'ל׳']);
+  expect2(formatHebrewCalendar(new Date(2026, 11, 2))).toMatch(/^[א-ת״׳]+ ב?[א-ת]+/);
+});

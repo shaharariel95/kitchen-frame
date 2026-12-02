@@ -2,6 +2,9 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 // Full-screen step-by-step view in `overlayEl`. Tapping the dimmed background does nothing on purpose
 // (wet hands); only the buttons move or close. Returns a function that closes the view.
+// Minutes mentioned in a step ("משרים 10 דקות") or null.
+export const minutes = (text) => { const m = /(\d+)\s*דק/.exec(text); return m ? Number(m[1]) : null; };
+
 export function openSteps(overlayEl, recipe) {
   let i = 0;
   const last = recipe.steps.length - 1;
@@ -20,9 +23,12 @@ export function openSteps(overlayEl, recipe) {
       `<p class="steps-text">${esc(recipe.steps[i])}</p>` +
       '<div class="steps-nav">' +
       `<button class="prev" type="button"${i === 0 ? ' disabled' : ''}>הקודם</button>` +
+      (minutes(recipe.steps[i]) ? `<button class="prev timer-go" type="button">טיימר ${minutes(recipe.steps[i])} דק׳</button>` : '') +
       `<button class="next" type="button">${i === last ? 'סיימנו' : 'הבא'}</button>` +
       '</div></div>';
     overlayEl.querySelector('.close').addEventListener('click', close);
+    const go = overlayEl.querySelector('.timer-go');
+    if (go) go.addEventListener('click', () => document.dispatchEvent(new CustomEvent('kitchen-timer', { detail: minutes(recipe.steps[i]) })));
     overlayEl.querySelector('.prev').addEventListener('click', () => { if (i > 0) { i -= 1; render(); } });
     overlayEl.querySelector('.next').addEventListener('click', () => {
       if (i === last) close(); else { i += 1; render(); }

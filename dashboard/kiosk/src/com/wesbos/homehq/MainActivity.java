@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
         }
       };
     }
-    WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), "weather.json"),
+    WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), WeatherService.cacheName()),
         new WeatherService.Clock() {
           @Override
           public long nowMs() {

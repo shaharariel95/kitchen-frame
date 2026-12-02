@@ -32,3 +32,19 @@ export function serviceDay(date, nightEnd) {
   if (date.getHours() * 60 + date.getMinutes() < toMinutes(nightEnd)) d.setDate(d.getDate() - 1);
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
+
+// Hebrew calendar date with Hebrew numerals, e.g. "י״א בכסלו". Empty string if unsupported.
+const HE_UNITS = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+const HE_TENS = ['', 'י', 'כ', 'ל'];
+export function hebrewNumeral(n) {
+  let s = n === 15 ? 'טו' : n === 16 ? 'טז' : HE_TENS[Math.floor(n / 10)] + HE_UNITS[n % 10];
+  return s.length > 1 ? `${s.slice(0, -1)}״${s.slice(-1)}` : `${s}׳`;
+}
+export function formatHebrewCalendar(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long' }).formatToParts(date);
+    const day = Number((parts.find((p) => p.type === 'day') || {}).value);
+    const month = (parts.find((p) => p.type === 'month') || {}).value;
+    return day && month ? `${hebrewNumeral(day)} ${month}` : '';
+  } catch (e) { return ''; }
+}
