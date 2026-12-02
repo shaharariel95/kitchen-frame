@@ -18,6 +18,7 @@ import { loadSettings } from './settings.js';
 import recipes from './recipes.js';
 import { createTicks } from './ticks.js';
 import { startRecipes } from './ui/recipe-view.js';
+import { startSettings } from './ui/settings-view.js';
 
 const GEAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -43,6 +44,7 @@ export function mount(root, now = new Date()) {
   ticks.resetIfNewDay(); // before the first render; Task 10 calls it on every clock tick
   startRecipes(root.querySelector('#recipe'), root.querySelector('#overlay'), { recipes, ticks });
   startPhotos(root.querySelector('#photo'), { deck: createPhotoDeck({ fetch: apiFetch }), settings: loadSettings() });
+  startSettings(root.querySelector('#gear'), root.querySelector('#overlay'));
   return { ticks };
 }
 

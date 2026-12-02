@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest';
+import { stepTime, startSettings } from '../src/ui/settings-view.js';
+import { DEFAULTS } from '../src/config.js';
+
+describe('settings view', () => {
+  it('stepper wraps 23:45 -> 00:00 and back', () => {
+    expect(stepTime('23:45', 1)).toBe('00:00');
+    expect(stepTime('00:00', -1)).toBe('23:45');
+  });
+
+  it('save passes the edited values; cancel saves nothing; gear ignored while an overlay is open', () => {
+    document.body.innerHTML = '<button id="g"></button><div id="o" hidden></div>';
+    const g = document.getElementById('g');
+    const o = document.getElementById('o');
+    const saved = [];
+    startSettings(g, o, { load: () => ({ ...DEFAULTS }), save: (s) => saved.push(s) });
+
+    g.click();
+    o.querySelector('[data-key="screensaverMin"] .plus').click(); // 15 -> 30
+    o.querySelector('[data-key="nightStart"] .minus').click(); // 18:30 -> 18:15
+    o.querySelector('.save').click();
+    expect(saved).toEqual([{ ...DEFAULTS, screensaverMin: 30, nightStart: '18:15' }]);
+    expect(o.hidden).toBe(true);
+
+    g.click();
+    o.querySelector('.cancel').click();
+    expect(saved.length).toBe(1);
+
+    o.hidden = false; o.innerHTML = '<div class="steps-card">steps</div>';
+    g.click();
+    expect(o.textContent).toBe('steps');
+  });
+});

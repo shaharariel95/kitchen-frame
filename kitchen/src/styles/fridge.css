@@ -347,6 +347,15 @@ body {
 .steps-card .prev { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); }
 .steps-card .next { flex: 1; }
 .steps-card button:disabled { opacity: .35; }
+/* settings card reuses the step-view card */
+.settings-rows { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.settings-row { display: flex; align-items: center; gap: 20px; font-size: 34px; font-weight: 600; }
+.settings-label { flex: 1; }
+.settings-value { min-width: 150px; text-align: center; font-family: var(--font-ui); font-size: 38px; }
+.steps-card .settings-row button {
+  width: 72px; padding: 0; background: var(--paper); color: var(--ink);
+  border: 3px solid var(--ink); font-size: 40px;
+}
 .steps-card .close {
   position: absolute;
   left: 32px;
