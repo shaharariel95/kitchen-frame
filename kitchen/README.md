@@ -41,7 +41,8 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 ## Using it
 
 - Weather: the big yellow magnet beside the clock is now; swipe the hour magnets sideways for the
-  next 24 hours. Tap now, the hours or the מחר magnet for the next 7 days.
+  next 24 hours. Tap now, the hours or the מחר magnet for the next 7 days, then tap a day there to
+  see it hour by hour (the buttons along the bottom switch days; כל השבוע goes back).
 - Recipes: the red שייק magnet opens the recipe card. Swipe it for another smoothie, tap an
   ingredient to tick it (the magnet shows "2/5"), `בואו נכין` for steps (סגירה there goes back to
   the card). Each morning (end of night mode) the ticks clear and the next smoothie comes up.
@@ -60,11 +61,11 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 
 | Colour | Meaning | At night |
 |---|---|---|
-| Yellow magnet | Now (beside the clock) | Darker yellow |
+| Yellow magnet | Now (beside the clock) | Dark magnet with a yellow ring and a yellow temperature |
 | Blue fill in a magnet | Rain chance: it fills up to the chance | Deep blue fill |
 | Orange ring around a magnet | A storm hour (thunder, or gusts of 50 km/h or more) | Darker orange ring |
 | Orange note | Storm warning, with the strongest gusts | Dark note with an orange band and orange writing |
-| Yellow note | Rain, a holiday, the best time out, a hint | Dark note with a yellow band and yellow writing |
+| Yellow note (blue or red magnet) | Rain, a holiday, the best time out, a hint | Dark note with a yellow band and yellow writing |
 | Peach magnet in the hours | Sunrise or sunset | Plum magnet with peach writing |
 
 ## Settings

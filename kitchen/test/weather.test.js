@@ -372,3 +372,52 @@ describe('weather view', () => {
     w.stop();
   });
 });
+
+describe('one day by the hour', () => {
+  const resp = (body) => ({ ok: true, status: 200, json: async () => body });
+  async function open(now = at(2, 10, 20)) {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="now"></div><div id="overlay" hidden></div>';
+    const overlay = document.getElementById('overlay');
+    const fetch = vi.fn(async () => resp({ ...fixture, fetchedAt: now.getTime() }));
+    const w = startWeather(document.getElementById('weather'), document.getElementById('sticky'),
+      { fetch, now: () => now, overlayEl: overlay, nowEl: document.getElementById('now') });
+    await vi.advanceTimersByTimeAsync(0);
+    document.getElementById('now').click();
+    return { overlay, w };
+  }
+
+  it('"now" shows no rain line', async () => {
+    const { w } = await open(at(2, 12, 5)); // pop 90 this hour
+    expect(document.getElementById('now').textContent).not.toContain('%');
+    w.stop();
+  });
+
+  it('a day row opens that day; tabs switch in place; כל השבוע goes back', async () => {
+    const { overlay, w } = await open();
+    const rows = overlay.querySelectorAll('.days-card .day');
+    expect(rows).toHaveLength(7);
+    rows[2].click(); // Dec 4
+    expect(overlay.querySelector('.dh-title').textContent).toBe('שישי, 4 בדצמבר');
+    expect(overlay.querySelector('.dh-sum').textContent).toBe('15° / 11°, גשם 100%');
+    expect(overlay.querySelectorAll('.hc')).toHaveLength(24);
+    expect(overlay.querySelector('.dh-tab.on').textContent).toBe('שישי');
+    overlay.querySelectorAll('.dh-tab')[0].click(); // today, from 10:00
+    expect(overlay.querySelectorAll('.hc.past')).toHaveLength(10);
+    expect(overlay.querySelector('.dh-tab.on').textContent).toBe('היום');
+    overlay.querySelector('.week').click();
+    expect(overlay.querySelector('.days-card')).not.toBeNull();
+    overlay.querySelector('.days-card .close').click();
+    expect(overlay.hidden).toBe(true);
+    w.stop();
+  });
+
+  it('the storm hours get the ring; the last day shows what the data has', async () => {
+    const { overlay, w } = await open();
+    overlay.querySelectorAll('.days-card .day')[1].click(); // Dec 3: thunder at 13–14
+    expect([...overlay.querySelectorAll('.hc.storm')].map((c) => c.querySelector('span').textContent)).toEqual(['13', '14']);
+    overlay.querySelectorAll('.dh-tab')[6].click();
+    expect(overlay.querySelectorAll('.hc')).toHaveLength(24);
+    w.stop();
+  });
+});

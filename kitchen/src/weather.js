@@ -210,15 +210,26 @@ export function bestTimeOut(forecast, now) {
   return { start: s, end: new Date(s.getTime() + (best[1] - best[0]) * 3600000) };
 }
 
-// The label under the hours. By day today's range ("היום 13°–17°"); in the evening (from 17:00) and
-// before 05:00, tonight's low from the hourly data until 06:00 ("הלילה עד 11°"). '' without data.
+// The evening starts at today's sunset (from the daily block), or at 17:00 when it is missing.
+function eveningStart(forecast, now) {
+  const d = forecast && forecast.daily;
+  const key = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const i = d && Array.isArray(d.time) ? d.time.indexOf(key) : -1;
+  const s = i >= 0 && Array.isArray(d.sunset) ? d.sunset[i] : null;
+  if (typeof s === 'string' && TIME_RE.test(s)) return parseLocal(s);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 17);
+}
+
+// The label under the hours. By day today's range ("היום 13°–17°"); from sunset (17:00 without
+// data) and before 05:00, tonight's low from the hourly data until 06:00 ("הלילה עד 11°"). '' without data.
 export function rangeLabel(forecast, now) {
   const hour = now.getHours();
-  if (hour >= 17 || hour < 5) {
+  const evening = now >= eveningStart(forecast, now);
+  if (evening || hour < 5) {
     const h = forecast && forecast.hourly;
     const start = h ? currentIndex(h.time, now) : -1;
     if (start < 0) return '';
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (hour >= 17 ? 1 : 0), 6);
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (hour >= 5 ? 1 : 0), 6);
     let low = null;
     for (let i = start; i < h.time.length && parseLocal(h.time[i]) <= end; i++) {
       const v = h.temperature_2m[i];
@@ -228,4 +239,45 @@ export function rangeLabel(forecast, now) {
   }
   const d = daysFrom(forecast, now)[0];
   return d && d.min !== null && d.max !== null ? `היום ${Math.round(d.min)}°–${Math.round(d.max)}°` : '';
+}
+
+// Day `n` (0 = today) hour by hour, from the hourly block, read straight from the local time strings
+// so a DST day keeps exactly the hours the data gives (23 or 25). Returns { slots, missing } where
+// slots run in clock order, one per hour 00–23 plus any repeated hour:
+//   { hour, label, temp, code, isDay, pop, storm } for an hour with data,
+//   { hour, past: true } for an hour of today before the current one,
+//   { hour, missing: true } for an hour the data doesn't have (or has without a temperature).
+// `missing` counts the missing slots. Hours before the current one are only "past" today.
+export function dayHours(forecast, now, n) {
+  const h = forecast && forecast.hourly;
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  const key = `${day.getFullYear()}-${pad2(day.getMonth() + 1)}-${pad2(day.getDate())}`;
+  const byHour = Array.from({ length: 24 }, () => []);
+  const cur = h && n === 0 ? currentIndex(h.time, now) : -1;
+  if (h && Array.isArray(h.time)) {
+    h.time.forEach((t, i) => {
+      if (typeof t !== 'string' || t.slice(0, 10) !== key) return;
+      const hour = Number(t.slice(11, 13));
+      if (!(hour >= 0 && hour < 24)) return;
+      if (n === 0 && (cur < 0 || i < cur)) { byHour[hour].push({ hour, past: true }); return; }
+      const temp = h.temperature_2m[i];
+      if (typeof temp !== 'number') { byHour[hour].push({ hour, missing: true }); return; }
+      byHour[hour].push({
+        hour,
+        label: pad2(hour),
+        temp: Math.round(temp),
+        code: h.weather_code[i],
+        isDay: h.is_day[i] === 1,
+        pop: typeof h.precipitation_probability[i] === 'number' ? h.precipitation_probability[i] : 0,
+        storm: isStormHour(h, i),
+      });
+    });
+  }
+  const slots = [];
+  byHour.forEach((list, hour) => {
+    if (list.length) slots.push(...list);
+    else if (n === 0 && hour < now.getHours()) slots.push({ hour, past: true });
+    else slots.push({ hour, missing: true });
+  });
+  return { slots, missing: slots.filter((s) => s.missing).length };
 }

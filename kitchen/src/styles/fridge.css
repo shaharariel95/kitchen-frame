@@ -83,9 +83,8 @@ button:active { transform: scale(.97); }
   font-family: var(--font-ui);
 }
 #now span { font-size: 24px; font-weight: 700; line-height: 1; }
-#now svg { width: 58px; height: 58px; }
-#now b { font-size: 76px; font-weight: 700; line-height: .84; letter-spacing: -1px; margin-top: 2px; }
-#now .pop { font-style: normal; font-size: 20px; font-weight: 700; color: #1F63B8; }
+#now svg { width: 64px; height: 64px; margin-top: 2px; }
+#now b { font-size: 86px; font-weight: 700; line-height: .9; letter-spacing: -2px; white-space: nowrap; }
 #now.storm { box-shadow: 0 0 0 5px var(--storm), var(--magnet-shadow); }
 #weather .magnets {
   display: flex;
@@ -147,6 +146,15 @@ button:active { transform: scale(.97); }
   background: var(--paper); color: var(--ink); border-radius: 8px; padding: 1px 12px;
   box-shadow: var(--magnet-shadow); font-weight: 700;
 }
+/* the range and the Hebrew date: handwritten strips of masking tape with rough ends */
+#weather .meta { align-items: center; gap: 14px; margin-top: 2px; } /* top at y=396 */
+#weather .meta > .range:not(:empty), #weather .meta > .hdate:not(:empty) {
+  background: #F1E4C0; color: #3A3226; border-radius: 0; box-shadow: none;
+  font-family: var(--font-hand); font-size: 24px; font-weight: 600; line-height: 1; padding: 8px 18px 10px;
+  clip-path: polygon(0 8%, 3% 0, 97% 4%, 100% 0, 98% 50%, 100% 96%, 96% 100%, 3% 94%, 0 100%, 2% 50%);
+  transform: rotate(-1.5deg);
+}
+#weather .meta > .hdate:not(:empty) { background: #E9DDBC; transform: rotate(1deg); }
 #weather .meta .updated { margin-inline-start: auto; font-weight: 600; opacity: 1; font-size: 17px; }
 
 /* ---------- next two days: two big tilted magnets under the labels ---------- */
@@ -198,12 +206,19 @@ button:active { transform: scale(.97); }
   line-height: 1.25;
   box-shadow: 0 6px 12px rgba(0, 0, 0, .18);
 }
+/* each note is held by a round magnet on its top edge, drawn in the note's own layer */
+#sticky::before, #daynote::before {
+  content: ""; position: absolute; top: -15px; left: 50%; margin-left: -15px;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--pin-blue);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3);
+}
+#daynote::before { background: var(--red); }
 #sticky[hidden], #daynote[hidden] { display: none; }
-#sticky { left: 790px; top: 452px; width: 214px; font-size: 25px; transform: rotate(-3deg); }
+#sticky { left: 790px; top: 452px; width: 214px; padding-top: 18px; font-size: 25px; transform: rotate(-3deg); }
 #sticky svg { width: 44px; height: 44px; flex: none; }
 #sticky small { font-size: 19px; font-weight: 600; line-height: 1.2; }
 #sticky.storm { background: var(--storm); color: #2A1208; }
-#daynote { left: 804px; top: 640px; width: 186px; padding: 16px 14px 18px; transform: rotate(3deg); }
+#daynote { left: 804px; top: 640px; width: 186px; padding: 22px 14px 18px; transform: rotate(3deg); }
 #sticky[hidden] ~ #daynote { top: 478px; } /* no weather note: the day note moves up */
 #daynote b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
 
@@ -531,6 +546,46 @@ button:active { transform: scale(.97); }
 .days-card { height: 740px; padding-top: 28px; padding-bottom: 24px; }
 .days { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; margin-top: 4px; }
 .day { display: flex; align-items: center; gap: 28px; font-size: 30px; font-weight: 600; min-height: 62px; }
+.day:active { background: rgba(31, 42, 68, .08); border-radius: 12px; }
+
+/* one day by the hour: opened from a row of the 7-day card */
+.dh-card {
+  position: relative; width: 980px; height: 660px; border-radius: 28px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 14px 30px rgba(0, 0, 0, .35);
+  font-family: var(--font-ui); animation: cardIn .18s ease-out; transform: none;
+  --hc: #F3F6F9; --hc-n: #DCE3EF; --hc-level: #CFE6FB; --hc-level-n: #B9D3F0; --hc-tab: #EEF2F6;
+}
+.dh-top { position: absolute; right: 40px; left: 40px; top: 28px; height: 64px; display: flex; align-items: center; gap: 18px; }
+.dh-title { white-space: nowrap; font-size: 40px; font-weight: 700; line-height: 1; }
+.dh-sum { white-space: nowrap; font-size: 26px; font-weight: 600; opacity: .85; }
+.dh-sum em { font-style: normal; color: var(--pop); }
+.dh-gap { flex: 1; }
+.dh-btn {
+  min-height: 60px; padding: 0 26px; border: 3px solid var(--ink); border-radius: 999px;
+  background: var(--paper); color: var(--ink); font: 600 26px var(--font-ui); white-space: nowrap;
+}
+.dh-grid { position: absolute; right: 40px; left: 40px; top: 116px; display: grid; gap: 10px; }
+.hc {
+  position: relative; height: 132px; border-radius: 30px; overflow: hidden;
+  background: var(--hc); box-shadow: 0 3px 0 rgba(31, 42, 68, .18);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.hc.n { background: var(--hc-n); }
+.hc.past { visibility: hidden; }
+.hc > :not(.level) { position: relative; }
+.hc .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--hc-level); }
+.hc.n .level { background: var(--hc-level-n); }
+.hc.storm::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--storm); border-radius: inherit; }
+.hc span { font-size: 20px; font-weight: 600; line-height: 1.1; }
+.hc svg { width: 44px; height: 44px; }
+.hc b { font-size: 30px; font-weight: 700; line-height: 1; }
+.hc .pop { font-style: normal; font-size: 18px; font-weight: 700; color: var(--pop); line-height: 1; }
+.dh-tabs { position: absolute; right: 40px; left: 40px; bottom: 26px; display: flex; gap: 10px; }
+.dh-tab {
+  flex: 1; min-height: 60px; border: 0; border-radius: 999px; background: var(--hc-tab); color: var(--ink);
+  font: 600 24px var(--font-ui);
+}
+.dh-tab.on { background: #1F2A44; color: #fff; }
 .day.weekend { background: rgba(224, 71, 91, .07); border-radius: 12px; }
 .day-name { width: 300px; }
 .day-name small { display: block; font-size: 22px; font-weight: 400; opacity: .7; }
@@ -602,6 +657,16 @@ body.night #sticky, body.night #daynote { will-change: transform; }
 body.night #sticky.storm { color: #FFB48A; box-shadow: inset 0 6px 0 var(--storm), 0 6px 12px rgba(0, 0, 0, .3); }
 body.night .recipe-card .to-list { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 2px 4px rgba(0, 0, 0, .18); }
 body.night #dark { box-shadow: 0 0 0 2px #5A6C8C; }
+/* "now" at night: dark like the notes, a yellow temperature and a yellow ring instead of the fill */
+body.night #now { background: var(--paper); color: var(--sun); box-shadow: 0 0 0 4px var(--sun), var(--magnet-shadow); }
+body.night #now span { color: var(--ink); }
+body.night #now.storm { box-shadow: 0 0 0 5px var(--storm), var(--magnet-shadow); }
+/* masking tape at night */
+body.night #weather .meta > .range:not(:empty) { background: #4D4838; color: #F3E7C4; }
+body.night #weather .meta > .hdate:not(:empty) { background: #454031; color: #F3E7C4; }
+/* the day card at night */
+body.night .dh-card { --hc: #34445F; --hc-n: #24324A; --hc-level: #34507A; --hc-level-n: #2A4468; --hc-tab: #34445F; }
+body.night .dh-tab.on { background: var(--ink); color: #1F2A44; }
 
 /* ---------- screensaver: photo fills the screen, small clock in the corner ---------- */
 body.saver #weather,
