@@ -92,12 +92,13 @@ function openDays(overlayEl, days, onDay = () => {}) {
 }
 
 // One small hour magnet in the day card: rain fill from 10%, the % from 30% (its place kept), the
-// storm ring, and a darker shade for the night hours. Earlier hours of today are empty slots.
+// storm ring, and a darker shade for the night hours. Earlier hours of today are faded and lose the
+// storm ring; the current hour has a yellow outline.
 function hourCellHtml(s) {
-  if (s.past) return '<div class="hc past"></div>';
   if (s.missing) return `<div class="hc"><span>${pad2(s.hour)}</span><b>—</b></div>`;
   const level = s.pop >= 10 ? `<i class="level" style="height:${Math.min(100, s.pop)}%"></i>` : '';
-  return `<div class="hc${s.isDay ? '' : ' n'}${s.storm ? ' storm' : ''}">${level}<span>${s.label}</span>` +
+  const cls = `${s.isDay ? '' : ' n'}${s.past ? ' past' : s.storm ? ' storm' : ''}${s.now ? ' now' : ''}`;
+  return `<div class="hc${cls}">${level}<span>${s.label}</span>` +
     `${iconFor(s.code, s.isDay)}<b>${s.temp}°</b><i class="pop">${s.pop >= 30 ? `${s.pop}%` : '\u00a0'}</i></div>`;
 }
 

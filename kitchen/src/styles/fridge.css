@@ -571,7 +571,8 @@ button:active { transform: scale(.97); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
 }
 .hc.n { background: var(--hc-n); }
-.hc.past { visibility: hidden; }
+.hc.past { opacity: .45; }
+.hc.now { box-shadow: 0 0 0 3px var(--sun); } /* outside, so a storm ring inside stays visible */
 .hc > :not(.level) { position: relative; }
 .hc .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--hc-level); }
 .hc.n .level { background: var(--hc-level-n); }

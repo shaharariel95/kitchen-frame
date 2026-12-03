@@ -404,6 +404,8 @@ describe('one day by the hour', () => {
     expect(overlay.querySelector('.dh-tab.on').textContent).toBe('שישי');
     overlay.querySelectorAll('.dh-tab')[0].click(); // today, from 10:00
     expect(overlay.querySelectorAll('.hc.past')).toHaveLength(10);
+    expect(overlay.querySelectorAll('.hc.now')).toHaveLength(1);
+    expect(overlay.querySelector('.hc.now span').textContent).toBe('10');
     expect(overlay.querySelector('.dh-tab.on').textContent).toBe('היום');
     overlay.querySelector('.week').click();
     expect(overlay.querySelector('.days-card')).not.toBeNull();
@@ -416,6 +418,8 @@ describe('one day by the hour', () => {
     const { overlay, w } = await open();
     overlay.querySelectorAll('.days-card .day')[1].click(); // Dec 3: thunder at 13–14
     expect([...overlay.querySelectorAll('.hc.storm')].map((c) => c.querySelector('span').textContent)).toEqual(['13', '14']);
+    overlay.querySelectorAll('.dh-tab')[0].click(); // today at 10:20: no ring on past storms
+    expect(overlay.querySelectorAll('.hc.past.storm')).toHaveLength(0);
     overlay.querySelectorAll('.dh-tab')[6].click();
     expect(overlay.querySelectorAll('.hc')).toHaveLength(24);
     w.stop();

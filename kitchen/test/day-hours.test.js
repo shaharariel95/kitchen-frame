@@ -8,13 +8,32 @@ const at = (d, h, m = 0) => new Date(2026, 11, d, h, m);
 const labels = (r) => r.slots.map((s) => (s.past ? 'p' : s.missing ? '-' : s.label));
 
 describe('dayHours', () => {
-  it('today: the hours from the current one on, earlier hours kept as empty slots', () => {
+  it('today: earlier hours carry their data and past: true; the current hour is marked now', () => {
     const r = dayHours(copy(), at(2, 10, 20), 0);
     expect(r.slots).toHaveLength(24);
-    expect(r.slots.slice(0, 10).every((s) => s.past)).toBe(true);
-    expect(r.slots[10]).toMatchObject({ hour: 10, label: '10', temp: 16 });
+    expect(r.slots.slice(0, 10).every((s) => s.past && typeof s.temp === 'number' && !s.now)).toBe(true);
+    expect(r.slots[0]).toMatchObject({ hour: 0, label: '00', temp: 15, past: true });
+    expect(r.slots[10]).toMatchObject({ hour: 10, label: '10', temp: 16, now: true });
+    expect(r.slots[10].past).toBeUndefined();
+    expect(r.slots.filter((s) => s.now)).toHaveLength(1);
     expect(r.slots[23].label).toBe('23');
     expect(r.missing).toBe(0);
+  });
+
+  it('today: a past hour missing from the data is a missing slot, not a past one', () => {
+    const f = copy();
+    f.hourly.temperature_2m[f.hourly.time.indexOf('2026-12-02T03:00')] = null;
+    const i = f.hourly.time.indexOf('2026-12-02T05:00');
+    for (const k of Object.keys(f.hourly)) f.hourly[k].splice(i, 1);
+    const r = dayHours(f, at(2, 10, 20), 0);
+    expect(r.slots[3]).toEqual({ hour: 3, missing: true });
+    expect(r.slots[5]).toEqual({ hour: 5, missing: true });
+    expect(r.missing).toBe(2);
+  });
+
+  it('other days have no past or now marks', () => {
+    const r = dayHours(copy(), at(2, 10, 20), 1);
+    expect(r.slots.some((s) => s.past || s.now)).toBe(false);
   });
 
   it('a full future day: 24 hours with temperature, rain, day/night and storm', () => {
@@ -64,6 +83,6 @@ describe('dayHours', () => {
 
   it('no data, or a 1970 clock: every hour missing or past, no throw', () => {
     expect(dayHours({ hourly: null }, at(2, 10), 1).missing).toBe(24);
-    expect(dayHours(copy(), new Date(0), 0).slots.every((s) => s.past || s.missing)).toBe(true);
+    expect(dayHours(copy(), new Date(0), 0).slots.every((s) => s.missing)).toBe(true);
   });
 });

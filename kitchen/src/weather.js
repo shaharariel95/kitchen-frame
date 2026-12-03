@@ -245,9 +245,10 @@ export function rangeLabel(forecast, now) {
 // so a DST day keeps exactly the hours the data gives (23 or 25). Returns { slots, missing } where
 // slots run in clock order, one per hour 00–23 plus any repeated hour:
 //   { hour, label, temp, code, isDay, pop, storm } for an hour with data,
-//   { hour, past: true } for an hour of today before the current one,
-//   { hour, missing: true } for an hour the data doesn't have (or has without a temperature).
-// `missing` counts the missing slots. Hours before the current one are only "past" today.
+//   the same plus past: true for an hour of today before the current one, and now: true for the
+//   current hour,
+//   { hour, missing: true } for an hour the data doesn't have (or has without a temperature), past or not.
+// `missing` counts the missing slots.
 export function dayHours(forecast, now, n) {
   const h = forecast && forecast.hourly;
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
@@ -259,7 +260,6 @@ export function dayHours(forecast, now, n) {
       if (typeof t !== 'string' || t.slice(0, 10) !== key) return;
       const hour = Number(t.slice(11, 13));
       if (!(hour >= 0 && hour < 24)) return;
-      if (n === 0 && (cur < 0 || i < cur)) { byHour[hour].push({ hour, past: true }); return; }
       const temp = h.temperature_2m[i];
       if (typeof temp !== 'number') { byHour[hour].push({ hour, missing: true }); return; }
       byHour[hour].push({
@@ -270,13 +270,14 @@ export function dayHours(forecast, now, n) {
         isDay: h.is_day[i] === 1,
         pop: typeof h.precipitation_probability[i] === 'number' ? h.precipitation_probability[i] : 0,
         storm: isStormHour(h, i),
+        ...(n === 0 && (cur < 0 || i < cur) ? { past: true } : {}),
+        ...(n === 0 && i === cur ? { now: true } : {}),
       });
     });
   }
   const slots = [];
   byHour.forEach((list, hour) => {
     if (list.length) slots.push(...list);
-    else if (n === 0 && hour < now.getHours()) slots.push({ hour, past: true });
     else slots.push({ hour, missing: true });
   });
   return { slots, missing: slots.filter((s) => s.missing).length };
