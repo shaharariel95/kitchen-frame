@@ -14,7 +14,9 @@ npx vite            # http://localhost:5173 with a fake API (real weather sample
 npx vitest run
 ```
 
-Dev-only URL switches: `?fake=down` (weather offline), `?fake=nophotos`, `?debugTimers=1`
+Dev-only URL switches: `?fake=down` (weather offline), `?fake=norain` (only the rain amounts
+offline: looks as before them), `?fake=storm` (thunder now), `?fake=maybe` (only 1 of 5 forecasts
+wet around noon), `?fake=calm` (dry today and tomorrow), `?fake=nophotos`, `?debugTimers=1`
 (screensaver after 10 s), `?night=1` (force night mode).
 
 ## Build and install (Windows, PowerShell, from the repo root)
@@ -67,6 +69,15 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 | Orange note | Storm warning, with the strongest gusts | Dark note with an orange band and orange writing |
 | Yellow note (blue or red magnet) | Rain, a holiday, the best time out, a hint | Dark note with a yellow band and yellow writing |
 | Peach magnet in the hours | Sunrise or sunset | Plum magnet with peach writing |
+
+Rain amounts (from five forecasts; nothing shows if they can't be fetched):
+
+| Mark | Meaning |
+|---|---|
+| 1 / 2 / 3 solid drops | Drizzle (from 0.2 mm) / rain (from 1 mm) / heavy rain (from 4 mm) in that hour; most forecasts agree |
+| Hollow drops | Only some forecasts expect rain: maybe |
+| `כ־N מ״מ` | The likely total for the day (the middle forecast) |
+| Glass in the 7-day card | Water = the likely total, pale band = how high it might go; ticks at 5, 10 and 20 mm |
 
 ## Settings
 

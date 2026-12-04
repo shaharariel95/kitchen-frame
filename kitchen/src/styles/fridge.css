@@ -122,6 +122,14 @@ button:active { transform: scale(.97); }
 /* rain: the magnet fills with water up to its chance; the number shows from 30% and keeps its place */
 .magnet .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--level); }
 .magnet .pop { font-style: normal; font-size: 20px; font-weight: 700; color: var(--pop); line-height: 1; }
+/* rain amount: solid drops when the forecasts agree, hollow when only some expect it */
+.drops { display: flex; gap: 3px; height: 22px; align-items: flex-end; color: var(--pin-blue); }
+.drops svg { display: block; width: 17px; height: 22px; }
+.drops path { fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
+.drops.maybe path { fill: var(--paper); stroke-width: 2.4; }
+.magnets.rain .magnet { gap: 3px; }
+.magnets.rain .magnet > svg { width: 46px; height: 46px; }
+.magnet .drops svg { width: 17px; height: 22px; }
 /* sunrise / sunset marker between two hours */
 #weather .sun-mark {
   flex: 0 0 60px; height: 170px; border-radius: 30px;
@@ -189,6 +197,8 @@ button:active { transform: scale(.97); }
 .dm-temp { font-size: 48px; font-weight: 700; line-height: 1; margin-top: 4px; }
 .dm-temp small { font-size: 30px; font-weight: 600; opacity: .75; margin-right: 6px; }
 .dm-rain { font-size: 22px; font-weight: 700; color: var(--pop); margin-top: 10px; }
+.day-magnet.rain svg { width: 80px; height: 80px; }
+.dm-mm { font-size: 22px; font-weight: 600; color: var(--pop); margin-top: 4px; white-space: nowrap; }
 
 /* ---------- sticky notes: the weather note (storm or rain) on top, the day note by the photo ---------- */
 #sticky, #daynote {
@@ -572,7 +582,7 @@ button:active { transform: scale(.97); }
 }
 .hc.n { background: var(--hc-n); }
 .hc.past { opacity: .45; }
-.hc.now { box-shadow: 0 0 0 3px var(--sun); } /* outside, so a storm ring inside stays visible */
+.hc.now { box-shadow: 0 0 0 4px var(--sun); } /* outside, so a storm ring inside stays visible */
 .hc > :not(.level) { position: relative; }
 .hc .level { position: absolute; left: 0; right: 0; bottom: 0; background: var(--hc-level); }
 .hc.n .level { background: var(--hc-level-n); }
@@ -581,6 +591,12 @@ button:active { transform: scale(.97); }
 .hc svg { width: 44px; height: 44px; }
 .hc b { font-size: 30px; font-weight: 700; line-height: 1; }
 .hc .pop { font-style: normal; font-size: 18px; font-weight: 700; color: var(--pop); line-height: 1; }
+.dh-card.rain .hc > svg { width: 40px; height: 40px; }
+.hc .ln { display: flex; align-items: flex-end; gap: 5px; height: 18px; }
+.hc .drops { height: 16px; gap: 2px; }
+.hc .drops svg { width: 12px; height: 16px; }
+.hc .drops.maybe path { fill: var(--hc); }
+.hc.n .drops.maybe path { fill: var(--hc-n); }
 .dh-tabs { position: absolute; right: 40px; left: 40px; bottom: 26px; display: flex; gap: 10px; }
 .dh-tab {
   flex: 1; min-height: 60px; border: 0; border-radius: 999px; background: var(--hc-tab); color: var(--ink);
@@ -595,6 +611,25 @@ button:active { transform: scale(.97); }
 .day-temp b { font-size: 38px; }
 .day-rain { color: var(--pop); font-family: var(--font-ui); }
 .day-uv { color: var(--red-text); font-family: var(--font-ui); font-size: 24px; }
+/* with rain amounts: narrower columns, then a rain gauge and the day's two lines */
+.days-card.rain .day { gap: 22px; }
+.days-card.rain .day-name { width: 200px; }
+.days-card.rain .day-temp { width: 150px; }
+.days-card.rain .day-rain { width: 150px; }
+.day-amt { display: flex; align-items: center; gap: 16px; font-family: var(--font-ui); }
+.day-amt:empty { display: none; }
+.amt-tx { line-height: 1.05; white-space: nowrap; }
+.amt-tx b { font-size: 30px; color: var(--pop); }
+.amt-tx b.maybe { color: #4A5672; }
+.amt-tx small { display: block; font-size: 21px; font-weight: 400; color: #4A5672; }
+.gauge {
+  position: relative; flex: none; width: 26px; height: 62px; overflow: hidden;
+  border: 3px solid var(--ink); border-top: 0; border-radius: 0 0 9px 9px; background: #F6FAFD;
+}
+.gauge i { position: absolute; left: 0; right: 0; bottom: 0; }
+.gauge .band { background: rgba(46, 125, 215, .25); }
+.gauge .water { background: #2E7DD7; }
+.gauge .tick { left: auto; width: 8px; height: 2px; background: var(--ink); }
 
 /* kitchen timer: presets and the alarm */
 .timer-card { align-items: center; justify-content: center; gap: 36px; }
@@ -668,6 +703,9 @@ body.night #weather .meta > .hdate:not(:empty) { background: #454031; color: #F3
 /* the day card at night */
 body.night .dh-card { --hc: #34445F; --hc-n: #24324A; --hc-level: #34507A; --hc-level-n: #2A4468; --hc-tab: #34445F; }
 body.night .dh-tab.on { background: var(--ink); color: #1F2A44; }
+body.night .drops { color: var(--pop); }
+body.night .amt-tx b.maybe, body.night .amt-tx small { color: #AEBBD0; }
+body.night .gauge { background: #24324A; }
 
 /* ---------- screensaver: photo fills the screen, small clock in the corner ---------- */
 body.saver #weather,

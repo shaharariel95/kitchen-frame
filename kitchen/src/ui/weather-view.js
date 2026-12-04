@@ -1,4 +1,7 @@
-import { fetchWeather, hoursFrom, rainAlert, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert, rangeLabel, dayHours } from '../weather.js';
+import {
+  fetchWeather, fetchRain, hoursFrom, rainAlert, rainHours, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert, rangeLabel, dayHours,
+  hourDrops, dayRain, nightRain, isNightPart, mmText, hourKey,
+} from '../weather.js';
 import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION, BIRTHDAY } from '../config.js';
 import { isClockValid, formatHebrewCalendar, birthdayToday } from '../time.js';
@@ -24,27 +27,43 @@ function nowHtml(h) {
   return `<span>עכשיו</span>${iconFor(h.code, h.isDay)}<b>${h.temp}°</b>`;
 }
 
+// Rain amounts (`rain`, a rainIndex from the five forecasts) are optional everywhere: without them
+// every view looks as it did before they existed.
+const DROP = '<svg viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1.5C4.3 4.4 1.6 7.6 1.6 10.4a4.4 4.4 0 0 0 8.8 0C10.4 7.6 7.7 4.4 6 1.5z" stroke-linejoin="round"/></svg>';
+const dropsHtml = (d) => `<span class="drops${d.sure ? '' : ' maybe'}">${DROP.repeat(d.count)}</span>`;
+const dayRainOf = (rain, key) => (rain ? dayRain(rain.days.get(key)) : null);
+
+// A rain gauge: dark water up to the likely total, a pale band up to the most any forecast expects,
+// ticks at 5, 10 and 20 mm. Square-root scale, full at 40 mm.
+const gaugeH = (v) => Math.round(62 * Math.sqrt(Math.min(Math.max(v, 0), 40) / 40));
+const gaugeHtml = (r) => `<span class="gauge"><i class="band" style="height:${gaugeH(r.max)}px"></i><i class="water" style="height:${gaugeH(r.median)}px"></i>` +
+  [5, 10, 20].map((v) => `<i class="tick" style="bottom:${gaugeH(v)}px"></i>`).join('') + '</span>';
+
 // Tomorrow as one big magnet (also in the evening).
 const SHORT_DAY = (label) => label.replace(/^יום /, '');
-function dayMagnetsHtml(days) {
+function dayMagnetsHtml(days, rain) {
   return days.slice(1, 2).map((d) => {
     const level = d.pop !== null && d.pop >= 10 ? `<i class="level" style="height:${Math.min(100, d.pop)}%"></i>` : '';
-    return `<div class="day-magnet d1">${level}<span class="dm-name">מחר</span><span class="dm-date">${SHORT_DAY(d.weekday)}, ${d.date}</span>` +
+    const r = dayRainOf(rain, d.key);
+    return `<div class="day-magnet d1${rain ? ' rain' : ''}">${level}<span class="dm-name">מחר</span><span class="dm-date">${SHORT_DAY(d.weekday)}, ${d.date}</span>` +
       `${d.code === null ? '' : iconFor(d.code, true)}` +
       `<span class="dm-temp">${deg(d.max)}<small>${deg(d.min)}</small></span>` +
-      `<span class="dm-rain">${d.pop === null ? '' : d.pop >= 10 ? `גשם ${d.pop}%` : 'יבש'}</span></div>`;
+      `<span class="dm-rain">${d.pop === null ? '' : d.pop >= 10 ? `גשם ${d.pop}%` : 'יבש'}</span>` +
+      `${r ? `<span class="dm-mm">${r.first}</span>` : ''}</div>`;
   }).join('');
 }
 
 // Each magnet fills from the bottom up to its rain chance (from 10%); the number shows from 30%.
+// With rain amounts, a row of drops sits above the number and keeps its place when empty.
 // Sunrise/sunset markers sit between the hours they fall in and don't count as magnets.
-function magnetsHtml(hours, events = []) {
+function magnetsHtml(hours, events = [], rain = null) {
   const items = [];
   // An event in the current hour sits at the start of the row (the "now" magnet is elsewhere).
   for (const e of events) if (e.after === -1) items.push(sunMark(e));
   hours.forEach((h, i) => {
     const level = h.pop >= 10 ? `<i class="level" style="height:${Math.min(100, h.pop)}%"></i>` : '';
-    items.push(`<div class="magnet${h.storm ? ' storm' : ''}">${level}<span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b><i class="pop">${h.pop >= 30 ? `${h.pop}%` : '\u00a0'}</i></div>`);
+    const drops = rain ? dropsHtml(hourDrops(rain.hours.get(hourKey(h.time)), h.pop)) : '';
+    items.push(`<div class="magnet${h.storm ? ' storm' : ''}">${level}<span>${h.label}</span>${iconFor(h.code, h.isDay)}<b>${h.temp}\u00b0</b>${drops}<i class="pop">${h.pop >= 30 ? `${h.pop}%` : '\u00a0'}</i></div>`);
     for (const e of events) {
       if (e.after === i) items.push(sunMark(e));
     }
@@ -71,11 +90,17 @@ export function agoText(ms) {
 const deg = (v) => (v === null ? '—' : `${Math.round(v)}°`);
 
 // The next days as one big index card in overlayEl (same card as the recipe steps). Tapping a day
-// calls onDay(n) (n = 0 for today).
-function openDays(overlayEl, days, onDay = () => {}) {
+// calls onDay(n) (n = 0 for today). With rain amounts, each day gets a gauge and its two lines.
+function rainAmountHtml(r) {
+  if (!r) return '<span class="day-amt"></span>';
+  return `<span class="day-amt">${gaugeHtml(r)}<span class="amt-tx"><b${r.first.startsWith('אולי') ? ' class="maybe"' : ''}>${r.first}</b>` +
+    `${r.second ? `<small>${r.second}</small>` : ''}</span></span>`;
+}
+
+function openDays(overlayEl, days, onDay = () => {}, rain = null) {
   const close = () => { overlayEl.hidden = true; overlayEl.innerHTML = ''; };
   overlayEl.innerHTML =
-    '<div class="steps-card days-card"><button class="close" type="button">סגירה</button>' +
+    `<div class="steps-card days-card${rain ? ' rain' : ''}"><button class="close" type="button">סגירה</button>` +
     '<p class="steps-title">התחזית לימים הקרובים</p>' +
     (days[0].sunrise ? `<p class="steps-count">זריחה ${days[0].sunrise}, שקיעה ${days[0].sunset}</p>` : '') +
     '<div class="days">' +
@@ -84,6 +109,7 @@ function openDays(overlayEl, days, onDay = () => {}) {
       `${d.code === null ? '' : iconFor(d.code, true)}` +
       `<span class="day-temp"><b>${deg(d.max)}</b> ${deg(d.min)}</span>` +
       `<span class="day-rain">${d.pop === null ? '' : `גשם ${d.pop}%`}</span>` +
+      `${rain ? rainAmountHtml(dayRainOf(rain, d.key)) : ''}` +
       `<span class="day-uv">${d.uv !== null && d.uv >= 6 ? `UV ${Math.round(d.uv)}` : ''}</span></div>`).join('') +
     '</div></div>';
   overlayEl.querySelector('.close').addEventListener('click', close);
@@ -93,34 +119,38 @@ function openDays(overlayEl, days, onDay = () => {}) {
 
 // One small hour magnet in the day card: rain fill from 10%, the % from 30% (its place kept), the
 // storm ring, and a darker shade for the night hours. Earlier hours of today are faded and lose the
-// storm ring; the current hour has a yellow outline.
-function hourCellHtml(s) {
+// storm ring; the current hour has a yellow outline. With rain amounts the drops sit beside the %.
+function hourCellHtml(s, rain, day) {
   if (s.missing) return `<div class="hc"><span>${pad2(s.hour)}</span><b>—</b></div>`;
   const level = s.pop >= 10 ? `<i class="level" style="height:${Math.min(100, s.pop)}%"></i>` : '';
   const cls = `${s.isDay ? '' : ' n'}${s.past ? ' past' : s.storm ? ' storm' : ''}${s.now ? ' now' : ''}`;
+  const pop = `<i class="pop">${s.pop >= 30 ? `${s.pop}%` : ' '}</i>`;
+  const last = rain ? `<span class="ln">${dropsHtml(hourDrops(rain.hours.get(`${day}T${pad2(s.hour)}:00`), s.pop))}${pop}</span>` : pop;
   return `<div class="hc${cls}">${level}<span>${s.label}</span>` +
-    `${iconFor(s.code, s.isDay)}<b>${s.temp}°</b><i class="pop">${s.pop >= 30 ? `${s.pop}%` : '\u00a0'}</i></div>`;
+    `${iconFor(s.code, s.isDay)}<b>${s.temp}°</b>${last}</div>`;
 }
 
 // Day n hour by hour, in the same overlay card: title and summary, כל השבוע / סגירה, 24 hours in
 // three rows of 8 (a 25-hour day gets rows of 9), and a button per day to switch in place.
-function openDay(overlayEl, forecast, t, days, n, onWeek) {
+function openDay(overlayEl, forecast, t, days, n, onWeek, rain = null) {
   const close = () => { overlayEl.hidden = true; overlayEl.innerHTML = ''; };
   const d = days[n];
   const { slots } = dayHours(forecast, t, n);
   const temps = d.max === null || d.min === null ? '' : `${deg(d.max)} / ${deg(d.min)}`;
-  const rain = d.pop !== null && d.pop >= 30 ? `<em>גשם ${d.pop}%</em>` : '';
+  const amount = dayRainOf(rain, d.key);
+  const wet = [d.pop !== null && d.pop >= 30 ? `גשם ${d.pop}%` : '', amount ? amount.first : ''].filter(Boolean).join(', ');
+  const sum = wet ? `<em>${wet}</em>` : '';
   overlayEl.innerHTML =
-    '<div class="dh-card"><div class="dh-top">' +
+    `<div class="dh-card${rain ? ' rain' : ''}"><div class="dh-top">` +
     `<span class="dh-title">${SHORT_DAY(d.weekday)}, ${d.date}</span>` +
-    `<span class="dh-sum">${temps}${temps && rain ? ', ' : ''}${rain}</span><span class="dh-gap"></span>` +
+    `<span class="dh-sum">${temps}${temps && sum ? ', ' : ''}${sum}</span><span class="dh-gap"></span>` +
     '<button class="dh-btn week" type="button">כל השבוע</button><button class="dh-btn close" type="button">סגירה</button></div>' +
-    `<div class="dh-grid" style="grid-template-columns:repeat(${Math.ceil(slots.length / 3)},1fr)">${slots.map(hourCellHtml).join('')}</div>` +
+    `<div class="dh-grid" style="grid-template-columns:repeat(${Math.ceil(slots.length / 3)},1fr)">${slots.map((s) => hourCellHtml(s, rain, d.key)).join('')}</div>` +
     `<div class="dh-tabs">${days.map((x, k) => `<button type="button" class="dh-tab${k === n ? ' on' : ''}" data-n="${k}">${k < 2 ? x.label : SHORT_DAY(x.weekday)}</button>`).join('')}</div>` +
     '</div>';
   overlayEl.querySelector('.close').addEventListener('click', close);
   overlayEl.querySelector('.week').addEventListener('click', onWeek);
-  overlayEl.querySelectorAll('.dh-tab').forEach((b) => b.addEventListener('click', () => openDay(overlayEl, forecast, t, days, Number(b.dataset.n), onWeek)));
+  overlayEl.querySelectorAll('.dh-tab').forEach((b) => b.addEventListener('click', () => openDay(overlayEl, forecast, t, days, Number(b.dataset.n), onWeek, rain)));
   overlayEl.hidden = false;
 }
 
@@ -133,6 +163,7 @@ export function startWeather(el, stickyEl, {
   let stopped = false;
   let failures = 0;
   let last = null; // last good payload
+  let amounts = null; // last good rain amounts from the five forecasts (a rainIndex)
   let lastStale = false;
   let scrolledAt = 0;
   let summaryText = '';
@@ -186,28 +217,40 @@ export function startWeather(el, stickyEl, {
       nowEl.classList.toggle('storm', !!(hours[0] && hours[0].storm));
     }
     const events = sunEvents(last.forecast, t, hours).map((e) => ({ ...e, after: e.after - 1 }));
-    el.innerHTML = `<div class="magnets">${hours.length > 1 ? magnetsHtml(hours.slice(1), events) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
+    el.innerHTML = `<div class="magnets${amounts ? ' rain' : ''}">${hours.length > 1 ? magnetsHtml(hours.slice(1), events, amounts) : placeholders()}</div><div class="meta">${range}<span class="hdate">${formatHebrewCalendar(t)}</span>${ago}</div>`;
     const row = el.querySelector('.magnets');
     row.scrollLeft = keep;
     row.addEventListener('scroll', () => { scrolledAt = Date.now(); }, { passive: true });
     if (daysEl) {
-      daysEl.innerHTML = dayMagnetsHtml(days);
+      daysEl.innerHTML = dayMagnetsHtml(days, amounts);
       daysEl.hidden = days.length < 2;
     }
     const sun = days[0] && days[0].sunset ? days[0].sunset.split(':') : null;
     dayNote(t, last.forecast, sun ? new Date(t.getFullYear(), t.getMonth(), t.getDate(), +sun[0], +sun[1]) : null);
     // The weather note: a storm first, else rain; hidden otherwise.
     const storm = stormAlert(last.forecast, t);
-    const rain = rainAlert(last.forecast, t);
+    const rainy = rainHours(last.forecast, t);
+    const rain = rainy.length ? rainy[0].time : null;
+    // Today's likely total, and in the evening what is still to come tonight ('' under 1 mm).
+    const todayMm = days[0] ? mmText((dayRainOf(amounts, days[0].key) || {}).median) : '';
     stickyEl.classList.toggle('storm', !!storm);
     if (storm) {
       const when = storm.start.getHours() === t.getHours() ? 'עכשיו' : `מ־${pad2(storm.start.getHours())}:00`;
+      let line = storm.gust ? `משבים עד ${storm.gust} קמ״ש` : '';
+      if (storm.thunder && amounts) {
+        const mm = isNightPart(last.forecast, t) ? mmText(nightRain(amounts, last.forecast, t)) : todayMm;
+        if (mm) line = isNightPart(last.forecast, t) ? `עוד ${mm} הלילה` : `${mm} היום`;
+      }
       stickyEl.innerHTML = `${iconFor(95, true)}<span>${storm.thunder ? 'סופת ברקים' : 'רוח חזקה'} ${when}</span>` +
-        (storm.gust ? `<small>משבים עד ${storm.gust} קמ״ש</small>` : '');
+        (line ? `<small>${line}</small>` : '');
       stickyEl.hidden = false;
     } else if (rain) {
-      const text = rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם מ־${pad2(rain.getHours())}:00`;
-      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>`;
+      // With the five forecasts: no solid drops in the rainy hours means it is only a maybe.
+      const sure = amounts && rainy.some((r) => { const d = hourDrops(amounts.hours.get(hourKey(r.time)), r.pop); return d.count > 0 && d.sure; });
+      const maybe = amounts && !sure;
+      const at = rain.getHours() === t.getHours() ? 'עכשיו' : `מ־${pad2(rain.getHours())}:00`;
+      const text = maybe ? `אולי טפטוף ${at}` : rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם ${at}`;
+      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>` + (sure && todayMm ? `<small>${todayMm} היום</small>` : '');
       stickyEl.hidden = false;
     } else {
       stickyEl.hidden = true;
@@ -217,8 +260,13 @@ export function startWeather(el, stickyEl, {
   async function tick() {
     let delay = RETRY_FIRST_MS;
     try {
-      const data = await fetchWeather({ fetch, lat: LOCATION.lat, lon: LOCATION.lon });
+      // The rain amounts come separately; when they fail the last good ones stay (or none at all).
+      const [data, rainData] = await Promise.all([
+        fetchWeather({ fetch, lat: LOCATION.lat, lon: LOCATION.lon }),
+        fetchRain({ fetch, lat: LOCATION.lat, lon: LOCATION.lon }),
+      ]);
       if (stopped) return;
+      if (rainData) amounts = rainData;
       const prev = last;
       let ok = false;
       if (data) {
@@ -257,7 +305,8 @@ export function startWeather(el, stickyEl, {
       if (!last || !isClockValid(t)) return;
       const forecast = last.forecast;
       const days = daysFrom(forecast, t);
-      if (days.length) openDays(overlayEl, days, (n) => openDay(overlayEl, forecast, t, days, n, week));
+      const rain = amounts;
+      if (days.length) openDays(overlayEl, days, (n) => openDay(overlayEl, forecast, t, days, n, week, rain), rain);
     };
     const open = () => { if (overlayEl.hidden) week(); };
     el.addEventListener('click', open);

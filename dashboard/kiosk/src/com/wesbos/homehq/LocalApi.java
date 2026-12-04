@@ -45,6 +45,12 @@ final class LocalApi {
   }
 
   private Screen screen = null;
+  private WeatherService rain = null;
+
+  LocalApi withRain(WeatherService rain) {
+    this.rain = rain;
+    return this;
+  }
 
   LocalApi withScreen(Screen screen) {
     this.screen = screen;
@@ -66,7 +72,8 @@ final class LocalApi {
     if (path == null || !path.startsWith("/api/")) return null;
     if (path.equals("/api/photos")) return photoList();
     if (path.startsWith(PHOTO_PREFIX)) return photo(path.substring(PHOTO_PREFIX.length()));
-    if (path.equals("/api/weather")) return weather(query);
+    if (path.equals("/api/weather")) return forecast(weather, query);
+    if (path.equals("/api/rain") && rain != null) return forecast(rain, query);
     if (path.equals("/api/screen")) {
       if (query.containsKey("brightness")) {
         int level = parseLevel(query.get("brightness"));
@@ -114,11 +121,11 @@ final class LocalApi {
     return new Response(200, p.mime, null, p.file);
   }
 
-  private Response weather(Map<String, String> query) {
+  private Response forecast(WeatherService service, Map<String, String> query) {
     Double lat = number(query == null ? null : query.get("lat"), 90);
     Double lon = number(query == null ? null : query.get("lon"), 180);
     if (lat == null || lon == null) return json(400, BAD_REQUEST);
-    WeatherService.Result r = weather.get(lat.doubleValue(), lon.doubleValue());
+    WeatherService.Result r = service.get(lat.doubleValue(), lon.doubleValue());
     return json(r.status, r.json);
   }
 

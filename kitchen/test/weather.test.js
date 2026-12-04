@@ -114,8 +114,16 @@ describe('weather view', () => {
     document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div>';
     return [document.getElementById('weather'), document.getElementById('sticky'), document.getElementById('days'), document.getElementById('daynote')];
   };
-  const opts = (o) => ({ ...o, daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now') });
   const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  // `fetch` answers the main forecast; /api/rain goes to `rainFetch`, which fails unless a test gives one.
+  const opts = (o) => {
+    const rain = o.rainFetch || (async () => resp(503, {}));
+    return {
+      ...o,
+      fetch: (url) => (String(url).startsWith('/api/rain') ? rain(url) : o.fetch(url)),
+      daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now'),
+    };
+  };
 
   it('503 shows placeholders and schedules a retry', async () => {
     vi.useFakeTimers();
@@ -418,10 +426,153 @@ describe('one day by the hour', () => {
     const { overlay, w } = await open();
     overlay.querySelectorAll('.days-card .day')[1].click(); // Dec 3: thunder at 13–14
     expect([...overlay.querySelectorAll('.hc.storm')].map((c) => c.querySelector('span').textContent)).toEqual(['13', '14']);
-    overlay.querySelectorAll('.dh-tab')[0].click(); // today at 10:20: no ring on past storms
-    expect(overlay.querySelectorAll('.hc.past.storm')).toHaveLength(0);
     overlay.querySelectorAll('.dh-tab')[6].click();
     expect(overlay.querySelectorAll('.hc')).toHaveLength(24);
     w.stop();
+  });
+
+  it('today\'s storm hours that are already past lose the ring', async () => {
+    const { overlay, w } = await open(at(3, 16, 0)); // Dec 3 at 16:00, after the thunder at 13–14
+    overlay.querySelectorAll('.days-card .day')[0].click();
+    const cell = (h) => [...overlay.querySelectorAll('.hc')].find((c) => c.querySelector('span').textContent === h);
+    expect(cell('13').classList.contains('past')).toBe(true);
+    expect(cell('14').classList.contains('past')).toBe(true);
+    expect(overlay.querySelectorAll('.hc.storm')).toHaveLength(0);
+    w.stop();
+  });
+});
+
+describe('rain amounts from five forecasts', () => {
+  const rainFixture = JSON.parse(fs.readFileSync('dev/fixtures/rain.json', 'utf8'));
+  const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  const S = ' ';
+  // A rain payload with five forecasts for the given hours and days.
+  const rainPayload = (hours, days) => {
+    const hourly = { time: Object.keys(hours) };
+    const daily = { time: Object.keys(days) };
+    ['a', 'b', 'c', 'd', 'e'].forEach((m, k) => {
+      hourly[`precipitation_${m}`] = Object.values(hours).map((v) => v[k]);
+      daily[`precipitation_sum_${m}`] = Object.values(days).map((v) => v[k]);
+    });
+    return { hourly, daily };
+  };
+
+  async function start({ now, forecast = fixture.forecast, rain = rainFixture, rainStatus = 200 }) {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div><div id="overlay" hidden></div>';
+    const fetch = vi.fn(async (url) => (String(url).startsWith('/api/rain')
+      ? resp(rainStatus, { fetchedAt: now.getTime(), stale: false, forecast: rain })
+      : resp(200, { fetchedAt: now.getTime(), stale: false, forecast })));
+    const w = startWeather(document.getElementById('weather'), document.getElementById('sticky'), {
+      fetch, now: () => now, overlayEl: document.getElementById('overlay'), daysEl: document.getElementById('days'),
+      dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now'),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    return { w, fetch, sticky: document.getElementById('sticky'), overlay: document.getElementById('overlay') };
+  }
+  const magnet = (h) => [...document.querySelectorAll('#weather .magnet')].find((m) => m.querySelector('span').textContent === h);
+  const dropsOf = (el) => { const d = el.querySelector('.drops'); return { n: d.querySelectorAll('svg').length, maybe: d.classList.contains('maybe') }; };
+
+  it('without the rain request the screen looks as before: no drops, no mm, no gauge', async () => {
+    const { w, overlay } = await start({ now: at(4, 10, 12), rainStatus: 503 });
+    expect(document.querySelector('.drops')).toBeNull();
+    expect(document.querySelector('.magnets.rain, .day-magnet.rain')).toBeNull();
+    expect(document.querySelector('.dm-mm')).toBeNull();
+    expect(document.body.textContent).not.toContain('מ״מ');
+    document.getElementById('now').click();
+    expect(overlay.querySelector('.gauge, .day-amt')).toBeNull();
+    overlay.querySelectorAll('.days-card .day')[0].click();
+    expect(overlay.querySelector('.drops, .ln')).toBeNull();
+    expect(overlay.querySelector('.dh-card.rain')).toBeNull();
+    w.stop();
+  });
+
+  it('hour magnets get drops (hour 21: two solid), every magnet keeps a drops row, and tomorrow its total', async () => {
+    const { w } = await start({ now: at(4, 10, 12) });
+    expect(document.querySelector('.magnets.rain')).not.toBeNull();
+    expect(dropsOf(magnet('21'))).toEqual({ n: 2, maybe: false });
+    expect([...document.querySelectorAll('#weather .magnet')].every((m) => m.querySelector('.drops'))).toBe(true);
+    expect(document.querySelector('.dm-mm').textContent).toBe(`כ־5${S}מ״מ`);
+    w.stop();
+  });
+
+  it('the rain request failing later keeps the last good amounts', async () => {
+    const { w, fetch } = await start({ now: at(4, 10, 12) });
+    fetch.mockImplementation(async (url) => (String(url).startsWith('/api/rain')
+      ? resp(503, {}) : resp(200, { fetchedAt: at(4, 10, 12).getTime(), stale: false, forecast: fixture.forecast })));
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(dropsOf(magnet('21'))).toEqual({ n: 2, maybe: false });
+    w.stop();
+  });
+
+  it('the day card adds the total to the summary and drops to each hour', async () => {
+    const { w, overlay } = await start({ now: at(4, 10, 12) });
+    document.getElementById('now').click();
+    overlay.querySelectorAll('.days-card .day')[0].click();
+    expect(overlay.querySelector('.dh-sum em').textContent).toMatch(new RegExp(`^גשם \\d+%, כ־21${S}מ״מ$`));
+    expect(overlay.querySelectorAll('.hc .ln')).toHaveLength(24);
+    const cell = (h) => [...overlay.querySelectorAll('.hc')].find((c) => c.querySelector('span').textContent === h);
+    expect(dropsOf(cell('08'))).toEqual({ n: 1, maybe: false }); // 4 of 5 wet
+    expect(dropsOf(cell('07'))).toEqual({ n: 1, maybe: true }); // 3 of 5 wet
+    expect(cell('07').classList.contains('past')).toBe(true); // past hours keep their drops, faded
+    w.stop();
+  });
+
+  it('the 7-day card: a gauge and two lines per wet day', async () => {
+    const { w, overlay } = await start({ now: at(4, 10, 12) });
+    document.getElementById('now').click();
+    const rows = overlay.querySelectorAll('.days-card.rain .day');
+    expect(rows[0].querySelector('.amt-tx').textContent).toBe(`כ־21${S}מ״מבין 12 ל־33${S}מ״מ`);
+    expect(rows[0].querySelector('.water').style.height).toBe('45px'); // 62 × √(20.7 / 40)
+    expect(rows[0].querySelector('.band').style.height).toBe('56px'); // 62 × √(32.9 / 40)
+    expect(rows[4].querySelector('.amt-tx b').classList.contains('maybe')).toBe(true); // Dec 8: אולי כ־4
+    rows[1].click(); // still opens the day
+    expect(overlay.querySelector('.dh-title').textContent).toBe('שבת, 5 בדצמבר');
+    w.stop();
+  });
+
+  describe('notes', () => {
+    const f = () => dryForecast();
+    const set = (fc, key, code, pop) => { const i = idx(fc, key); fc.hourly.weather_code[i] = code; fc.hourly.precipitation_probability[i] = pop; };
+    const sums = { '2026-12-04': [10, 12, 20, 21, 30] };
+
+    it('rain the forecasts agree on: the old text and today\'s total', async () => {
+      const fc = f(); set(fc, '2026-12-04T16:00', 61, 80);
+      const { w, sticky } = await start({ now: at(4, 10, 12), forecast: fc, rain: rainPayload({ '2026-12-04T16:00': [1, 1.2, 2, 0.5, 3] }, sums) });
+      expect(sticky.querySelector('span').textContent).toBe('גשם מ־16:00');
+      expect(sticky.querySelector('small').textContent).toBe(`כ־20${S}מ״מ היום`);
+      w.stop();
+    });
+
+    it('rain only some forecasts expect: "maybe a drizzle", no total', async () => {
+      const fc = f(); set(fc, '2026-12-04T16:00', 61, 80);
+      const { w, sticky } = await start({ now: at(4, 10, 12), forecast: fc, rain: rainPayload({ '2026-12-04T16:00': [0, 0, 0, 0, 0.5] }, sums) });
+      expect(sticky.querySelector('span').textContent).toBe('אולי טפטוף מ־16:00');
+      expect(sticky.querySelector('small')).toBeNull();
+      w.stop();
+    });
+
+    it('a thunder storm by day: today\'s total instead of the gusts', async () => {
+      const fc = f(); set(fc, '2026-12-04T16:00', 95, 90);
+      const { w, sticky } = await start({ now: at(4, 10, 12), forecast: fc, rain: rainPayload({ '2026-12-04T16:00': [1, 1, 1, 1, 1] }, sums) });
+      expect(sticky.querySelector('span').textContent).toBe('סופת ברקים מ־16:00');
+      expect(sticky.querySelector('small').textContent).toBe(`כ־20${S}מ״מ היום`);
+      w.stop();
+    });
+
+    it('a thunder storm in the evening: what is still to come tonight', async () => {
+      const fc = f(); set(fc, '2026-12-04T21:00', 95, 90);
+      const hours = { '2026-12-04T19:00': [9, 9, 9, 9, 9], '2026-12-04T21:00': [3, 3, 3, 3, 3], '2026-12-05T02:00': [2, 2, 2, 2, 2], '2026-12-05T07:00': [9, 9, 9, 9, 9] };
+      const { w, sticky } = await start({ now: at(4, 19, 40), forecast: fc, rain: rainPayload(hours, sums) });
+      expect(sticky.querySelector('small').textContent).toBe(`עוד כ־5${S}מ״מ הלילה`);
+      w.stop();
+    });
+
+    it('a storm of gusts only keeps the gust line', async () => {
+      const fc = f(); const i = idx(fc, '2026-12-04T16:00'); fc.hourly.wind_gusts_10m[i] = 62;
+      const { w, sticky } = await start({ now: at(4, 10, 12), forecast: fc, rain: rainPayload({ '2026-12-04T16:00': [1, 1, 1, 1, 1] }, sums) });
+      expect(sticky.querySelector('small').textContent).toBe('משבים עד 62 קמ״ש');
+      w.stop();
+    });
   });
 });

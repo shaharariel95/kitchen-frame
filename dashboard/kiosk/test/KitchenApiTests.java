@@ -109,8 +109,10 @@ public class KitchenApiTests {
     int calls;
     boolean fail;
     String body = "{\"x\":1}";
+    String url;
     public String get(String url) throws IOException {
       calls++;
+      this.url = url;
       if (fail) throw new IOException("down");
       return body;
     }
@@ -130,6 +132,13 @@ public class KitchenApiTests {
         + "&current=temperature_2m,weather_code,is_day"
         + "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset,uv_index_max"
         + "&timezone=Asia%2FJerusalem&forecast_days=7"));
+    check("rain url", WeatherService.rainUrl(31.778, 35.234).equals(
+        "https://api.open-meteo.com/v1/forecast?latitude=31.778&longitude=35.234"
+        + "&hourly=precipitation&daily=precipitation_sum"
+        + "&models=ecmwf_ifs025,gfs_seamless,icon_seamless,meteofrance_seamless,ukmo_seamless"
+        + "&timezone=Asia%2FJerusalem&forecast_days=7"));
+    check("rain cache is its own file", WeatherService.rainCacheName().startsWith("rain-")
+        && !WeatherService.rainCacheName().equals(WeatherService.cacheName()));
     check("json str escapes", Json.str("a\"b\\c\n\u0001").equals("\"a\\\"b\\\\c\\n\\u0001\""));
     check("https fetcher builds", new HttpsFetcher(TrustRoots.socketFactory(TrustRoots.platformTrustManager())) != null);
 
@@ -368,6 +377,24 @@ public class KitchenApiTests {
       WeatherService.Result direct = weather.get(31.778, 35.234);
       check("api weather passes through", r.status == direct.status && text(r).equals(direct.json)
           && r.status == 200 && "application/json".equals(r.mime));
+      check("api rain missing without a rain service", api.handle("/api/rain", q("lat", "31.778", "lon", "35.234")).status == 404);
+      FakeFetcher rainFetcher = new FakeFetcher();
+      rainFetcher.body = "{\"rain\":1}";
+      File rainCache = File.createTempFile("homehq-rain", ".json");
+      rainCache.delete();
+      LocalApi withRain = new LocalApi(store, weather).withRain(WeatherService.rain(rainFetcher, rainCache, clock));
+      r = withRain.handle("/api/rain", q("lat", "31.778", "lon", "35.234"));
+      check("api rain fetches the five-forecast url", r.status == 200 && text(r).contains("\"forecast\":{\"rain\":1}")
+          && rainFetcher.url.equals(WeatherService.rainUrl(31.778, 35.234)));
+      withRain.handle("/api/rain", q("lat", "31.778", "lon", "35.234"));
+      check("api rain cached on its own", rainFetcher.calls == 1 && rainCache.exists());
+      rainFetcher.fail = true;
+      clock.now += 31 * MIN;
+      r = withRain.handle("/api/rain", q("lat", "31.778", "lon", "35.234"));
+      check("api rain failure serves stale", r.status == 200 && text(r).contains("\"stale\":true"));
+      clock.now -= 31 * MIN;
+      check("api rain bad params", withRain.handle("/api/rain", q("lat", "abc", "lon", "35")).status == 400);
+      rainCache.delete();
       check("api weather bad params", api.handle("/api/weather", q()).status == 400
           && api.handle("/api/weather", q("lat", "abc", "lon", "35")).status == 400
           && api.handle("/api/weather", q("lat", "32")).status == 400

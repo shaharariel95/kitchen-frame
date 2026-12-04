@@ -36,6 +36,7 @@ final class WeatherService {
   private final Fetcher fetcher;
   private final File cacheFile;
   private final Clock clock;
+  private final boolean rain;
 
   private boolean loaded;
   private boolean haveCache;
@@ -45,14 +46,35 @@ final class WeatherService {
   private String cacheForecast;
 
   WeatherService(Fetcher fetcher, File cacheFile, Clock clock) {
+    this(fetcher, cacheFile, clock, false);
+  }
+
+  private WeatherService(Fetcher fetcher, File cacheFile, Clock clock, boolean rain) {
     this.fetcher = fetcher;
     this.cacheFile = cacheFile;
     this.clock = clock;
+    this.rain = rain;
+  }
+
+  /** The five-forecast rain amounts, with the same cache rules as the main forecast. */
+  static WeatherService rain(Fetcher fetcher, File cacheFile, Clock clock) {
+    return new WeatherService(fetcher, cacheFile, clock, true);
   }
 
   /** Cache file name tied to the requested fields, so changing the request starts a fresh cache. */
   static String cacheName() {
     return "weather-" + Integer.toHexString(forecastUrl(0, 0).hashCode()) + ".json";
+  }
+
+  static String rainCacheName() {
+    return "rain-" + Integer.toHexString(rainUrl(0, 0).hashCode()) + ".json";
+  }
+
+  static String rainUrl(double lat, double lon) {
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + coord(lat) + "&longitude=" + coord(lon)
+        + "&hourly=precipitation&daily=precipitation_sum"
+        + "&models=ecmwf_ifs025,gfs_seamless,icon_seamless,meteofrance_seamless,ukmo_seamless"
+        + "&timezone=Asia%2FJerusalem&forecast_days=7";
   }
 
   static String forecastUrl(double lat, double lon) {
@@ -85,7 +107,7 @@ final class WeatherService {
       if (age >= 0 && age < REFRESH_MS) return ok(false);
     }
     try {
-      String body = fetcher.get(forecastUrl(lat, lon));
+      String body = fetcher.get(rain ? rainUrl(lat, lon) : forecastUrl(lat, lon));
       if (body == null || !body.trim().startsWith("{")) throw new IOException("unexpected forecast body");
       cacheLat = lat;
       cacheLon = lon;

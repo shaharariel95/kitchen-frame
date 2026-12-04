@@ -456,14 +456,15 @@ public class MainActivity extends Activity {
         }
       };
     }
-    WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), WeatherService.cacheName()),
-        new WeatherService.Clock() {
-          @Override
-          public long nowMs() {
-            return System.currentTimeMillis();
-          }
-        });
-    return new LocalApi(photos, weather).withPhotoInfo(PhotoPrep::taken).withScreen(new LocalApi.Screen() {
+    WeatherService.Clock clock = new WeatherService.Clock() {
+      @Override
+      public long nowMs() {
+        return System.currentTimeMillis();
+      }
+    };
+    WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), WeatherService.cacheName()), clock);
+    WeatherService rain = WeatherService.rain(fetcher, new File(getFilesDir(), WeatherService.rainCacheName()), clock);
+    return new LocalApi(photos, weather).withRain(rain).withPhotoInfo(PhotoPrep::taken).withScreen(new LocalApi.Screen() {
       @Override
       public void setDark(boolean dark) {
         runOnUiThread(() -> {

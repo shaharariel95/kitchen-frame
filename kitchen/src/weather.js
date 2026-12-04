@@ -28,6 +28,18 @@ export async function fetchWeather({ fetch, lat, lon }) {
   }
 }
 
+// The five-forecast rain amounts as a rainIndex, or null when they can't be had.
+export async function fetchRain({ fetch, lat, lon }) {
+  try {
+    const res = await fetch(`/api/rain?lat=${lat}&lon=${lon}`);
+    if (!res.ok) return null;
+    const body = await res.json();
+    return rainIndex(body && body.forecast);
+  } catch {
+    return null;
+  }
+}
+
 function currentIndex(times, now) {
   let found = -1;
   for (let i = 0; i < times.length; i++) {
@@ -102,23 +114,30 @@ export function stormAlert(forecast, now) {
   return first ? { start: first, thunder, gust: gust === null ? null : Math.round(gust) } : null;
 }
 
-// First hour from the current hour until 23:00 today that is rainy; null if none.
-export function rainAlert(forecast, now) {
+// The rainy hours from the current hour until 23:00 today (chance ≥ 50% or a rain code): [{ time, pop }].
+export function rainHours(forecast, now) {
   const h = forecast.hourly;
   const start = currentIndex(h.time, now);
-  if (start < 0) return null;
+  const out = [];
+  if (start < 0) return out;
   for (let i = start; i < h.time.length; i++) {
     const time = parseLocal(h.time[i]);
     if (time.getDate() !== now.getDate() || time.getMonth() !== now.getMonth()) break;
-    if (h.precipitation_probability[i] >= 50 || RAIN_CODES(h.weather_code[i])) return time;
+    if (h.precipitation_probability[i] >= 50 || RAIN_CODES(h.weather_code[i])) out.push({ time, pop: h.precipitation_probability[i] });
   }
-  return null;
+  return out;
+}
+
+// First rainy hour from the current hour until 23:00 today; null if none.
+export function rainAlert(forecast, now) {
+  const first = rainHours(forecast, now)[0];
+  return first ? first.time : null;
 }
 
 const WEEKDAY = new Intl.DateTimeFormat('he-IL', { weekday: 'long' });
 const DAY_MONTH = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' });
 
-// The next days from the daily block: [{ label, date, code, max, min, pop }]. Today is "היום",
+// The next days from the daily block: [{ key, label, date, code, max, min, pop }]. Today is "היום",
 // tomorrow "מחר". Days before today are skipped; missing fields give null.
 export function daysFrom(forecast, now) {
   const d = forecast && forecast.daily;
@@ -131,6 +150,7 @@ export function daysFrom(forecast, now) {
     const date = parseLocal(`${t}T12:00`);
     const n = out.length;
     out.push({
+      key: t,
       label: n === 0 ? 'היום' : n === 1 ? 'מחר' : WEEKDAY.format(date),
       weekday: WEEKDAY.format(date),
       date: DAY_MONTH.format(date),
@@ -222,14 +242,15 @@ function eveningStart(forecast, now) {
 
 // The label under the hours. By day today's range ("היום 13°–17°"); from sunset (17:00 without
 // data) and before 05:00, tonight's low from the hourly data until 06:00 ("הלילה עד 11°"). '' without data.
+export const isNightPart = (forecast, now) => now >= eveningStart(forecast, now) || now.getHours() < 5;
+const nightEnd = (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= 5 ? 1 : 0), 6);
+
 export function rangeLabel(forecast, now) {
-  const hour = now.getHours();
-  const evening = now >= eveningStart(forecast, now);
-  if (evening || hour < 5) {
+  if (isNightPart(forecast, now)) {
     const h = forecast && forecast.hourly;
     const start = h ? currentIndex(h.time, now) : -1;
     if (start < 0) return '';
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (hour >= 5 ? 1 : 0), 6);
+    const end = nightEnd(now);
     let low = null;
     for (let i = start; i < h.time.length && parseLocal(h.time[i]) <= end; i++) {
       const v = h.temperature_2m[i];
@@ -282,3 +303,92 @@ export function dayHours(forecast, now, n) {
   });
   return { slots, missing: slots.filter((s) => s.missing).length };
 }
+
+// ---------- rain amounts from five forecasts (the kiosk's /api/rain) ----------
+// Open-Meteo gives one array per forecast: `precipitation_<model>` by hour and
+// `precipitation_sum_<model>` by day, in mm. A null or a missing key leaves that forecast out.
+
+const WET_MM = 0.2;
+const MM = ' מ״מ';
+
+export const hourKey = (t) => `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}T${pad2(t.getHours())}:00`;
+export const dayKey = (t) => hourKey(t).slice(0, 10);
+
+const modelKeys = (block, prefix, skip) => (block && Array.isArray(block.time)
+  ? Object.keys(block).filter((k) => k.startsWith(prefix) && !(skip && k.startsWith(skip)) && Array.isArray(block[k]))
+  : []);
+
+function collect(block, keys) {
+  const out = new Map();
+  if (!keys.length) return out;
+  block.time.forEach((t, i) => {
+    if (typeof t !== 'string' || out.has(t)) return;
+    out.set(t, keys.map((k) => block[k][i]).filter((v) => typeof v === 'number' && Number.isFinite(v)));
+  });
+  return out;
+}
+
+// { hours, days }: maps from the time strings ("2026-12-04T10:00", "2026-12-04") to the values of the
+// forecasts that have one. null when the payload has no per-forecast amounts at all.
+export function rainIndex(rf) {
+  const hourKeys = modelKeys(rf && rf.hourly, 'precipitation_', 'precipitation_probability');
+  const dayKeys = modelKeys(rf && rf.daily, 'precipitation_sum_', null);
+  if (!hourKeys.length && !dayKeys.length) return null;
+  return { hours: collect(rf.hourly, hourKeys), days: collect(rf.daily, dayKeys) };
+}
+
+function median(values) {
+  const s = values.slice().sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// The drops for one hour: { count: 0–3, sure }. Level from the middle forecast (0.2 / 1 / 4 mm),
+// sure when at least 4 in 5 forecasts expect 0.2 mm or more. A dry middle with some wet forecasts
+// and a chance of 30% or more still gets one hollow drop.
+export function hourDrops(values, pop) {
+  const none = { count: 0, sure: false };
+  if (!values || !values.length) return none;
+  const mid = median(values);
+  const wet = values.filter((v) => v >= WET_MM).length;
+  const level = mid < WET_MM ? 0 : mid < 1 ? 1 : mid < 4 ? 2 : 3;
+  if (level >= 1) return { count: level, sure: wet >= 0.8 * values.length };
+  if (wet >= 1 && typeof pop === 'number' && pop >= 30) return { count: 1, sure: false };
+  return none;
+}
+
+// One day's total from its forecasts: { median, min, max, first, second } with the two lines of text
+// ("כ־21 מ״מ" / "בין 12 ל־33 מ״מ"), or null when no forecast reaches 1 mm or there is no data.
+export function dayRain(values) {
+  if (!values || !values.length) return null;
+  const s = values.slice().sort((a, b) => a - b);
+  const mid = median(s);
+  const min = s[0];
+  const max = s[s.length - 1];
+  if (max < 1) return null;
+  const r = Math.round;
+  let first;
+  let second = '';
+  if (mid >= 1 && min >= 1) { first = `כ־${r(mid)}${MM}`; second = `בין ${r(min)} ל־${r(max)}${MM}`; }
+  else if (mid >= 1) { first = `אולי כ־${r(mid)}${MM}`; second = `עד ${r(max)}${MM}`; }
+  else if (max >= 5) { first = 'אולי גשם'; second = `עד ${r(max)}${MM}`; }
+  else first = 'אולי טפטוף';
+  return { median: mid, min, max, first, second };
+}
+
+// The rain still to come tonight: the sum of the hourly middle values from the next hour until 06:00,
+// or null outside the evening (from sunset, and before 05:00) or without data.
+export function nightRain(index, forecast, now) {
+  if (!index || !isNightPart(forecast, now)) return null;
+  const end = nightEnd(now);
+  let sum = 0;
+  let any = false;
+  for (let t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1); t <= end; t = new Date(t.getTime() + 3600000)) {
+    const v = index.hours.get(hourKey(t));
+    if (v && v.length) { sum += median(v); any = true; }
+  }
+  return any ? sum : null;
+}
+
+// "כ־21 מ״מ" for an amount from 1 mm, else ''.
+export const mmText = (v) => (typeof v === 'number' && v >= 1 ? `כ־${Math.round(v)}${MM}` : '');
