@@ -821,6 +821,29 @@ body.saver:not(.night) #timer.running {
 }
 body.saver:not(.night) #timer.running ~ #saverwx .sw-next { visibility: hidden; }
 
+/* a landscape photo: the photo wide on the left, everything else in the right column under the
+   time, which stays exactly where it is; the weather starts under the minutes (34 + 2 × 222 × .84) */
+body.saver.land:not(.night):not(.pair) #photo .frame { left: 0; top: 40px; width: 960px; height: 720px; }
+body.saver.land:not(.night):not(.pair) #saverwx { left: 960px; top: 407px; height: auto; padding: 22px 0 0; gap: 0; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-now { flex-direction: row; gap: 8px; direction: ltr; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-now svg { width: 88px; height: 88px; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-now b { font-size: 100px; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-facts { margin-top: 14px; gap: 4px; }
+body.saver.land:not(.night):not(.pair) #saverwx .fact { font-size: 42px; gap: 12px; }
+body.saver.land:not(.night):not(.pair) #saverwx .fact svg { width: 36px; height: 36px; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-next { display: none; }
+/* a two-line age leaves no room for the heart above it, so it sits beside the date */
+body.saver.land:not(.night):not(.pair) #photo .capbox {
+  display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; column-gap: 4px; bottom: 36px;
+}
+body.saver.land:not(.night):not(.pair) #photo .caption { display: contents; font-size: 26px; }
+body.saver.land:not(.night):not(.pair) #photo .caption .ago { grid-row: 1; grid-column: 1 / -1; text-align: center; font-size: 42px; margin-bottom: 6px; }
+body.saver.land:not(.night):not(.pair) #photo .caption .main { grid-row: 2; grid-column: 2; }
+body.saver.land:not(.night):not(.pair) #photo .heart { grid-row: 2; grid-column: 3; margin: 0; width: 38px; height: 38px; padding: 0; }
+/* a running timer takes the place of the two fact rows (407 + 22 + 90 + 14) */
+body.saver.land:not(.night):not(.pair) #timer.running { left: 972px; top: 533px; bottom: auto; height: 88px; font-size: 52px; }
+body.saver.land:not(.night):not(.pair) #timer.running ~ #saverwx .sw-facts { visibility: hidden; }
+
 /* at night: a big quiet clock on dark with the weather in one row under it, drifting together */
 body.saver.night #photo { display: none; }
 body.saver.night #clock, body.saver.night #saverwx { transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease; }
@@ -842,8 +865,11 @@ body.saver.night #saverwx .f-gauge .tube, body.saver.night #saverwx .f-gauge .ti
 body.saver.night #saverwx .sw-next { margin-top: 0; }
 body.saver.night #saverwx .sw-next > span { background: rgba(143, 163, 191, .12); }
 body.saver.night #saverwx .sw-next .storm { box-shadow: inset 0 0 0 3px #E0773F; }
-/* white clouds would be the brightest thing in the room */
+/* white clouds, the yellow sun, moon and bolt and the bright drops would be the brightest things in the room */
 body.saver.night #saverwx svg [fill="#FFFFFF"] { fill: currentColor; }
+body.saver.night #saverwx .i-warm { fill: #A88F55; }
+body.saver.night #saverwx .i-rays { stroke: #A88F55; }
+body.saver.night #saverwx .i-drop { stroke: #5D82AE; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

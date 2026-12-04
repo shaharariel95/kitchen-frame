@@ -26,6 +26,15 @@ export function photoCaption(item, now, birth = BIRTH) {
   return { main: '', sub: '' };
 }
 
+// The day screensaver's layout for a photo shown at w×h: 'land' (the photo wide, one column on the
+// right) from 1.1 wide per 1 high, else 'cols' (three columns). An unknown size keeps three columns.
+export function saverLayout(w, h) {
+  if (!(w > 0) || !(h > 0)) {
+    return 'cols';
+  }
+  return w / h >= 1.1 ? 'land' : 'cols';
+}
+
 function shuffle(items, random) {
   const a = items.slice();
   for (let i = a.length - 1; i > 0; i--) {

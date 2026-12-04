@@ -17,22 +17,22 @@ const sun = (cx, cy, r, ray) => {
     const x2 = (cx + Math.cos(a) * (r + ray)).toFixed(1), y2 = (cy + Math.sin(a) * (r + ray)).toFixed(1);
     rays += `<path d="M${x1} ${y1}L${x2} ${y2}"/>`;
   }
-  return `<g stroke="${SUN}" stroke-width="3.5">${rays}</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="${SUN}" stroke="${INK}" stroke-width="2.5"/>`;
+  return `<g class="i-rays" stroke="${SUN}" stroke-width="3.5">${rays}</g><circle class="i-warm" cx="${cx}" cy="${cy}" r="${r}" fill="${SUN}" stroke="${INK}" stroke-width="2.5"/>`;
 };
 const moon = (cx, cy) =>
-  `<path d="M${cx + 6} ${cy - 13}A13 13 0 1 0 ${cx + 13} ${cy + 6}A10 10 0 0 1 ${cx + 6} ${cy - 13}Z" fill="${BOLT}" stroke="${INK}" stroke-width="2.5"/>`;
+  `<path class="i-warm" d="M${cx + 6} ${cy - 13}A13 13 0 1 0 ${cx + 13} ${cy + 6}A10 10 0 0 1 ${cx + 6} ${cy - 13}Z" fill="${BOLT}" stroke="${INK}" stroke-width="2.5"/>`;
 const cloud = (dy = 0, fill = CLOUD_LIGHT) =>
   `<path d="M14 ${37 + dy}a7 7 0 0 1-.8-13.9A10 10 0 0 1 32.5 ${21 + dy}a8 8 0 0 1 1.5 16Z" fill="${fill}" stroke="${INK}" stroke-width="2.5"/>`;
 const drops = (n, y = 41) => {
   const xs = n === 2 ? [19, 29] : [15, 24, 33];
-  return xs.map((x) => `<path d="M${x} ${y}l-2 5" stroke="${RAIN}" stroke-width="3.5"/>`).join('');
+  return xs.map((x) => `<path class="i-drop" d="M${x} ${y}l-2 5" stroke="${RAIN}" stroke-width="3.5"/>`).join('');
 };
 const flakes = () =>
   [16, 25, 34].map((x) => `<circle cx="${x}" cy="44" r="2.2" fill="${CLOUD_LIGHT}" stroke="${INK}" stroke-width="1.8"/>`).join('');
 const fog = () =>
   `<g stroke="${CLOUD}" stroke-width="3.5"><path d="M9 20h30M13 28h26M9 36h30"/></g>`;
 const bolt = () =>
-  `<path d="M26 31l-6 8h5l-3 7 9-10h-5l3-5Z" fill="${BOLT}" stroke="${INK}" stroke-width="2"/>`;
+  `<path class="i-warm" d="M26 31l-6 8h5l-3 7 9-10h-5l3-5Z" fill="${BOLT}" stroke="${INK}" stroke-width="2"/>`;
 
 function group(code) {
   if (code === 0) return 'clear';

@@ -1,4 +1,4 @@
-import { photoUrl, photoCaption, BIRTH } from '../photos.js';
+import { photoUrl, photoCaption, saverLayout, BIRTH } from '../photos.js';
 import { ageText } from '../time.js';
 import { onSettingsChange } from '../settings.js';
 import { attachSwipe } from '../swipe.js';
@@ -12,8 +12,9 @@ const EMPTY_HTML =
 
 // Fills the polaroid `el` (.frame + .caption inside) from `deck` and rotates it every photoMin minutes.
 // `settings` is the loaded settings object; later changes arrive through `onSettings`. `onPair(up)`
-// hears when the then-and-now screen comes up or goes away.
-export function startPhotos(el, { deck, settings, onSettings = onSettingsChange, onPair = () => {} }) {
+// hears when the then-and-now screen comes up or goes away, `onLayout('land'|'cols')` the screensaver
+// layout of each photo as it appears.
+export function startPhotos(el, { deck, settings, onSettings = onSettingsChange, onPair = () => {}, onLayout = () => {} }) {
   const frame = el.querySelector('.frame');
   const caption = el.querySelector('.caption');
   const backdrop = el.querySelector('.backdrop'); // blurred copy behind the screensaver photo
@@ -47,6 +48,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange,
     caption.textContent = '';
     if (backdrop) backdrop.removeAttribute('src');
     setHeart(null);
+    onLayout('cols');
   }
 
   function setHeart(id) {
@@ -70,7 +72,8 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange,
       img.classList.add('in');
       const c = photoCaption(item, new Date());
       // A number never ends a line apart from its unit ("11 חודשים").
-      caption.innerHTML = c.main + (c.sub ? `<span class="ago">${c.sub.replace(/(\d) /g, '$1 ')}</span>` : '');
+      caption.innerHTML = `<span class="main">${c.main}</span>` + (c.sub ? `<span class="ago">${c.sub.replace(/(\d) /g, '$1 ')}</span>` : '');
+      onLayout(saverLayout(img.naturalWidth, img.naturalHeight));
       setHeart(item.id);
       if (backdrop) backdrop.src = img.src;
       clearTimeout(cleanup);

@@ -84,6 +84,7 @@ export function mount(root) {
   const photoDeck = createPhotoDeck({ fetch: apiFetch, order: () => loadSettings().photoOrder });
   const photos = startPhotos(root.querySelector('#photo'), {
     deck: photoDeck, settings: loadSettings(), onPair: (up) => document.body.classList.toggle('pair', up),
+    onLayout: (layout) => document.body.classList.toggle('land', layout === 'land'),
   });
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'), { photoCount: () => photoDeck.size() });
   // Each morning the ticks clear and the card moves on to the next smoothie.

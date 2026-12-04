@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createPhotoDeck, photoUrl } from '../src/photos.js';
+import { createPhotoDeck, photoUrl, saverLayout } from '../src/photos.js';
 import { startPhotos } from '../src/ui/photo-view.js';
 
 const P = (n) => ({ id: String(n).padStart(16, '0'), mtime: 1796200000000 + n });
@@ -134,6 +134,26 @@ describe('photos view', () => {
     ctl.stop();
   });
 
+  it('tells the screensaver layout of each photo from the size it is shown at', async () => {
+    const el = mountPhoto();
+    const onLayout = vi.fn();
+    const deck = fakeDeck([P(1), P(2)]);
+    const ctl = startPhotos(el, { deck, settings: { photoMin: 2 }, onSettings: noop, onLayout });
+    await flush();
+    const load = async (w, h) => {
+      const img = shownImg(el);
+      Object.defineProperty(img, 'naturalWidth', { value: w });
+      Object.defineProperty(img, 'naturalHeight', { value: h });
+      await loadImg(el);
+    };
+    await load(1600, 1200);
+    ctl.showPair({ then: P(1), now: P(2) });
+    ctl.endPair();
+    await load(1200, 1600);
+    expect(onLayout.mock.calls).toEqual([['land'], ['cols']]);
+    ctl.stop();
+  });
+
   it('tells when then-and-now comes up and goes away', async () => {
     const el = mountPhoto();
     const onPair = vi.fn();
@@ -256,3 +276,17 @@ describe('photos view', () => {
 });
 
 const photoUrlOf = (n) => photoUrl(P(n).id);
+
+describe('screensaver layout', () => {
+  it('landscape from 1.1 wide per 1 high, three columns otherwise or without a size', () => {
+    expect(saverLayout(3000, 4000)).toBe('cols'); // portrait
+    expect(saverLayout(4000, 3000)).toBe('land'); // 4:3
+    expect(saverLayout(1920, 1080)).toBe('land'); // 16:9
+    expect(saverLayout(1000, 1000)).toBe('cols'); // square
+    expect(saverLayout(1100, 1000)).toBe('land');
+    expect(saverLayout(1099, 1000)).toBe('cols');
+    expect(saverLayout(0, 0)).toBe('cols');
+    expect(saverLayout(undefined, 800)).toBe('cols');
+    expect(saverLayout(1600, 0)).toBe('cols');
+  });
+});
