@@ -126,11 +126,11 @@ describe('photos view', () => {
 
   it('the age keeps its number with its unit (a non-breaking space)', async () => {
     const el = mountPhoto();
-    const deck = fakeDeck([{ id: 'a'.repeat(16), mtime: 5, taken: new Date(2026, 8, 1, 12).getTime() }]);
+    const deck = fakeDeck([{ id: 'a'.repeat(16), mtime: 5, taken: new Date(2026, 2, 1, 12).getTime() }]);
     const ctl = startPhotos(el, { deck, settings: { photoMin: 2 }, onSettings: noop });
     await flush();
     await loadImg(el);
-    expect(el.querySelector('.caption .ago').textContent).toBe('בגיל 11 חודשים');
+    expect(el.querySelector('.caption .ago').textContent).toBe('בגיל 10 חודשים');
     ctl.stop();
   });
 

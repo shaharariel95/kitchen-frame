@@ -1,11 +1,15 @@
 # Kitchen dashboard (Classic10 Charm)
 
-Hebrew fridge-door dashboard: hourly weather for Jerusalem, smoothie recipes for a
+Hebrew fridge-door dashboard: hourly weather for your location, smoothie recipes for a
 1-year-old (swipe, tick, step-by-step), photos from the frame, screensaver, night mode, settings.
 It is bundled inside the Home HQ kiosk and served at `http://127.0.0.1:8765/`; the kiosk provides
 `/api/photos`, `/api/photo/<id>` and `/api/weather`. Design: `docs/superpowers/specs/2026-12-02-kitchen-dashboard-design.md`.
 
 ## Develop
+
+Your location and the child's birthday go in `src/personal.js` (git-ignored): copy
+`src/personal.example.js` and fill it in. Without it the build uses the example values; tests
+always do.
 
 ```sh
 cd kitchen

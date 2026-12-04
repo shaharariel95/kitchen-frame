@@ -1,7 +1,6 @@
-export const LOCATION = { name: 'ירושלים', lat: 31.778, lon: 35.234 };
-
-// The little one's birthday (year, month 1–12, day): photo captions show her age, the greeting the day.
-export const BIRTHDAY = [2025, 9, 14];
+// The home's location and the little one's birthday live in the git-ignored src/personal.js
+// (copy src/personal.example.js); without it the build uses the example values.
+export { LOCATION, BIRTHDAY } from '#personal';
 
 export const DEFAULTS = {
   screensaverMin: 15,
