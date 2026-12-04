@@ -379,8 +379,14 @@ export function dayRain(values) {
 // The rain still to come tonight: the sum of the hourly middle values from the next hour until 06:00,
 // or null outside the evening (from sunset, and before 05:00) or without data.
 export function nightRain(index, forecast, now) {
-  if (!index || !isNightPart(forecast, now)) return null;
-  const end = nightEnd(now);
+  if (!isNightPart(forecast, now)) return null;
+  return rainSum(index, now, nightEnd(now));
+}
+
+// The sum of the hourly middle values from the hour after `now` until `end` (inclusive), or null
+// without data.
+function rainSum(index, now, end) {
+  if (!index) return null;
   let sum = 0;
   let any = false;
   for (let t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1); t <= end; t = new Date(t.getTime() + 3600000)) {
@@ -388,6 +394,31 @@ export function nightRain(index, forecast, now) {
     if (v && v.length) { sum += median(v); any = true; }
   }
   return any ? sum : null;
+}
+
+// The screensaver's weather. The span is the rest of today (until 23:00) by day, and from the
+// evening start (or before 05:00) until 06:00. Returns null without a current hour, else
+// { code, isDay, temp, pop, mm, next }: pop is the highest chance from the current hour to the end
+// of the span, mm the rain still to come in it (null without rain data), next the three hours after
+// this one as { label, code, isDay, temp, storm } or { label, missing: true }.
+export function saverWeather(forecast, rain, now) {
+  const cur = hoursFrom(forecast, now, 1)[0];
+  if (!cur) return null;
+  const h = forecast.hourly;
+  const end = isNightPart(forecast, now) ? nightEnd(now) : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23);
+  let pop = null;
+  for (let i = currentIndex(h.time, now); i < h.time.length && parseLocal(h.time[i]) <= end; i++) {
+    const p = h.precipitation_probability[i];
+    if (typeof p === 'number' && (pop === null || p > pop)) pop = p;
+  }
+  const next = [1, 2, 3].map((k) => {
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + k);
+    const i = h.time.indexOf(hourKey(t));
+    const label = pad2(t.getHours());
+    if (i < 0 || typeof h.temperature_2m[i] !== 'number') return { label, missing: true };
+    return { label, code: h.weather_code[i], isDay: h.is_day[i] === 1, temp: Math.round(h.temperature_2m[i]), storm: isStormHour(h, i) };
+  });
+  return { code: cur.code, isDay: cur.isDay, temp: cur.temp, pop, mm: rainSum(rain, now, end), next };
 }
 
 // "כ־21 מ״מ" for an amount from 1 mm, else ''.

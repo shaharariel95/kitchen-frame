@@ -11,8 +11,9 @@ const EMPTY_HTML =
   '<p class="sub">מוסיפים מהמחשב לתיקייה <bdi dir="ltr">Pictures/HomeHQ</bdi></p></div>';
 
 // Fills the polaroid `el` (.frame + .caption inside) from `deck` and rotates it every photoMin minutes.
-// `settings` is the loaded settings object; later changes arrive through `onSettings`.
-export function startPhotos(el, { deck, settings, onSettings = onSettingsChange }) {
+// `settings` is the loaded settings object; later changes arrive through `onSettings`. `onPair(up)`
+// hears when the then-and-now screen comes up or goes away.
+export function startPhotos(el, { deck, settings, onSettings = onSettingsChange, onPair = () => {} }) {
   const frame = el.querySelector('.frame');
   const caption = el.querySelector('.caption');
   const backdrop = el.querySelector('.backdrop'); // blurred copy behind the screensaver photo
@@ -28,10 +29,15 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
   let pinned = false; // a long-press keeps the current photo on screen
   let pair = false; // the then-and-now split screen is up
 
+  function setPair(up) {
+    if (pair !== up) onPair(up);
+    pair = up;
+  }
+
   function clearFrame() {
     clearTimeout(cleanup);
     frame.querySelectorAll('img, .empty, .pair').forEach((n) => n.remove());
-    pair = false;
+    setPair(false);
   }
 
   function showEmpty() {
@@ -54,7 +60,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     if (!item) return showEmpty();
     const mine = ++token;
     frame.querySelectorAll('.empty, .pair').forEach((n) => n.remove());
-    pair = false;
+    setPair(false);
     const img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
@@ -63,7 +69,8 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
       errors = 0;
       img.classList.add('in');
       const c = photoCaption(item, new Date());
-      caption.innerHTML = c.main + (c.sub ? `<span class="ago">${c.sub}</span>` : '');
+      // A number never ends a line apart from its unit ("11 חודשים").
+      caption.innerHTML = c.main + (c.sub ? `<span class="ago">${c.sub.replace(/(\d) /g, '$1 ')}</span>` : '');
       setHeart(item.id);
       if (backdrop) backdrop.src = img.src;
       clearTimeout(cleanup);
@@ -142,7 +149,7 @@ export function startPhotos(el, { deck, settings, onSettings = onSettingsChange 
     caption.textContent = '';
     if (backdrop) backdrop.removeAttribute('src');
     setHeart(null);
-    pair = true;
+    setPair(true);
     epoch += 1;
     schedule(photoMin * 60 * 1000);
   }

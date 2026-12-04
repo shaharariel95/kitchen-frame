@@ -124,6 +124,28 @@ describe('photos view', () => {
     ctl.stop();
   });
 
+  it('the age keeps its number with its unit (a non-breaking space)', async () => {
+    const el = mountPhoto();
+    const deck = fakeDeck([{ id: 'a'.repeat(16), mtime: 5, taken: new Date(2026, 8, 1, 12).getTime() }]);
+    const ctl = startPhotos(el, { deck, settings: { photoMin: 2 }, onSettings: noop });
+    await flush();
+    await loadImg(el);
+    expect(el.querySelector('.caption .ago').textContent).toBe('בגיל 11 חודשים');
+    ctl.stop();
+  });
+
+  it('tells when then-and-now comes up and goes away', async () => {
+    const el = mountPhoto();
+    const onPair = vi.fn();
+    const deck = fakeDeck([P(1), P(2)]);
+    const ctl = startPhotos(el, { deck, settings: { photoMin: 2 }, onSettings: noop, onPair });
+    await flush();
+    ctl.showPair({ then: P(1), now: P(2) });
+    ctl.endPair();
+    expect(onPair.mock.calls).toEqual([[true], [false]]);
+    ctl.stop();
+  });
+
   it('advances every photoMin minutes, rescanning first', async () => {
     vi.useFakeTimers();
     const el = mountPhoto();

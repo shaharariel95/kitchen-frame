@@ -1,6 +1,6 @@
 import {
   fetchWeather, fetchRain, hoursFrom, rainAlert, rainHours, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert, rangeLabel, dayHours,
-  hourDrops, dayRain, nightRain, isNightPart, mmText, hourKey,
+  hourDrops, dayRain, nightRain, isNightPart, mmText, hourKey, saverWeather,
 } from '../weather.js';
 import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
 import { LOCATION, BIRTHDAY } from '../config.js';
@@ -154,10 +154,28 @@ function openDay(overlayEl, forecast, t, days, n, onWeek, rain = null) {
   overlayEl.hidden = false;
 }
 
+// The screensaver's weather: the sky and temperature now, a drop with the highest chance (from 30%)
+// and a gauge with the rain still to come (from 1 mm), then the next three hours.
+const FACT_DROP = '<svg class="f-drop" viewBox="0 0 12 16" aria-hidden="true"><path d="M6 1.5C4.3 4.4 1.6 7.6 1.6 10.4a4.4 4.4 0 0 0 8.8 0C10.4 7.6 7.7 4.4 6 1.5z"/></svg>';
+const FACT_GAUGE = '<svg class="f-gauge" viewBox="0 0 24 32" aria-hidden="true"><path class="tube" d="M5 2v24a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V2"/>' +
+  '<path class="water" d="M7.5 15h9v11a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 26z"/><path class="tick" d="M14 8h5M14 13h5"/></svg>';
+function saverHtml(w) {
+  if (!w) return '';
+  const mm = mmText(w.mm);
+  const facts = (w.pop !== null && w.pop >= 30 ? `<span class="fact">${FACT_DROP}${w.pop}%</span>` : '') +
+    (mm ? `<span class="fact">${FACT_GAUGE}${mm}</span>` : '');
+  const next = w.next.map((n) => (n.missing
+    ? `<span><b>${n.label}</b><i>—</i></span>`
+    : `<span${n.storm ? ' class="storm"' : ''}><b>${n.label}</b>${iconFor(n.code, n.isDay)}<i>${n.temp}°</i></span>`)).join('');
+  return `<div class="sw-now">${iconFor(w.code, w.isDay)}<b>${w.temp}°</b></div>` +
+    (facts ? `<div class="sw-facts">${facts}</div>` : '') + `<div class="sw-next">${next}</div>`;
+}
+
 // Renders the hourly magnets into `el`, the storm/rain note into `stickyEl`, tomorrow into
-// `daysEl` and everything else (holiday, best time out, hint, birthday) into `dayEl`; refreshes every 10 min.
+// `daysEl`, everything else (holiday, best time out, hint, birthday) into `dayEl` and the
+// screensaver's weather into `saverEl`; refreshes every 10 min.
 export function startWeather(el, stickyEl, {
-  fetch = window.fetch.bind(window), now = () => new Date(), overlayEl = null, daysEl = null, dayEl = null, nowEl = null, birth = BIRTH,
+  fetch = window.fetch.bind(window), now = () => new Date(), overlayEl = null, daysEl = null, dayEl = null, nowEl = null, saverEl = null, birth = BIRTH,
 } = {}) {
   let timer = null;
   let stopped = false;
@@ -194,6 +212,7 @@ export function startWeather(el, stickyEl, {
     if (!last || !isClockValid(t)) { // nothing yet, or the 1970 clock before network time
       el.innerHTML = `<div class="magnets">${placeholders()}</div>`;
       if (nowEl) { nowEl.innerHTML = nowHtml(null); nowEl.classList.remove('storm'); }
+      if (saverEl) saverEl.innerHTML = '';
       hideAll();
       if (isClockValid(t)) dayNote(t, null, null); // the holiday and the birthday need no weather
       else if (dayEl) dayEl.hidden = true;
@@ -208,6 +227,7 @@ export function startWeather(el, stickyEl, {
     // The screensaver clock shows the current temperature next to it.
     const clockEl = document.getElementById('clock');
     if (clockEl && hours[0]) clockEl.dataset.temp = `${hours[0].temp}°`;
+    if (saverEl) saverEl.innerHTML = saverHtml(saverWeather(last.forecast, amounts, t));
     const ago = stale ? `<span class="updated">${agoText(t.getTime() - last.fetchedAt)}</span>` : '';
     // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
     const prev = el.querySelector('.magnets');
@@ -233,14 +253,13 @@ export function startWeather(el, stickyEl, {
     const rain = rainy.length ? rainy[0].time : null;
     // Today's likely total, and in the evening what is still to come tonight ('' under 1 mm).
     const todayMm = days[0] ? mmText((dayRainOf(amounts, days[0].key) || {}).median) : '';
+    const nightMm = isNightPart(last.forecast, t) ? mmText(nightRain(amounts, last.forecast, t)) : null;
+    const amountLine = nightMm === null ? (todayMm ? `${todayMm} היום` : '') : (nightMm ? `עוד ${nightMm} הלילה` : '');
     stickyEl.classList.toggle('storm', !!storm);
     if (storm) {
       const when = storm.start.getHours() === t.getHours() ? 'עכשיו' : `מ־${pad2(storm.start.getHours())}:00`;
       let line = storm.gust ? `משבים עד ${storm.gust} קמ״ש` : '';
-      if (storm.thunder && amounts) {
-        const mm = isNightPart(last.forecast, t) ? mmText(nightRain(amounts, last.forecast, t)) : todayMm;
-        if (mm) line = isNightPart(last.forecast, t) ? `עוד ${mm} הלילה` : `${mm} היום`;
-      }
+      if (storm.thunder && amountLine) line = amountLine;
       stickyEl.innerHTML = `${iconFor(95, true)}<span>${storm.thunder ? 'סופת ברקים' : 'רוח חזקה'} ${when}</span>` +
         (line ? `<small>${line}</small>` : '');
       stickyEl.hidden = false;
@@ -250,7 +269,7 @@ export function startWeather(el, stickyEl, {
       const maybe = amounts && !sure;
       const at = rain.getHours() === t.getHours() ? 'עכשיו' : `מ־${pad2(rain.getHours())}:00`;
       const text = maybe ? `אולי טפטוף ${at}` : rain.getHours() === t.getHours() ? 'יורד גשם עכשיו' : `גשם ${at}`;
-      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>` + (sure && todayMm ? `<small>${todayMm} היום</small>` : '');
+      stickyEl.innerHTML = `${UMBRELLA_SVG}<span>${text}</span>` + (sure && amountLine ? `<small>${amountLine}</small>` : '');
       stickyEl.hidden = false;
     } else {
       stickyEl.hidden = true;

@@ -459,13 +459,13 @@ describe('rain amounts from five forecasts', () => {
 
   async function start({ now, forecast = fixture.forecast, rain = rainFixture, rainStatus = 200 }) {
     vi.useFakeTimers();
-    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div><div id="overlay" hidden></div>';
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div><div id="overlay" hidden></div><div id="saverwx"></div>';
     const fetch = vi.fn(async (url) => (String(url).startsWith('/api/rain')
       ? resp(rainStatus, { fetchedAt: now.getTime(), stale: false, forecast: rain })
       : resp(200, { fetchedAt: now.getTime(), stale: false, forecast })));
     const w = startWeather(document.getElementById('weather'), document.getElementById('sticky'), {
       fetch, now: () => now, overlayEl: document.getElementById('overlay'), daysEl: document.getElementById('days'),
-      dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now'),
+      dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now'), saverEl: document.getElementById('saverwx'),
     });
     await vi.advanceTimersByTimeAsync(0);
     return { w, fetch, sticky: document.getElementById('sticky'), overlay: document.getElementById('overlay') };
@@ -568,10 +568,67 @@ describe('rain amounts from five forecasts', () => {
       w.stop();
     });
 
+    it('rain in the evening: what is still to come tonight instead of the day total', async () => {
+      const fc = f(); set(fc, '2026-12-04T21:00', 61, 90);
+      const hours = { '2026-12-04T19:00': [9, 9, 9, 9, 9], '2026-12-04T21:00': [3, 3, 3, 3, 3], '2026-12-05T02:00': [2, 2, 2, 2, 2], '2026-12-05T07:00': [9, 9, 9, 9, 9] };
+      const { w, sticky } = await start({ now: at(4, 19, 40), forecast: fc, rain: rainPayload(hours, sums) });
+      expect(sticky.querySelector('span').textContent).toBe('גשם מ־21:00');
+      expect(sticky.querySelector('small').textContent).toBe(`עוד כ־5${S}מ״מ הלילה`);
+      w.stop();
+    });
+
     it('a storm of gusts only keeps the gust line', async () => {
       const fc = f(); const i = idx(fc, '2026-12-04T16:00'); fc.hourly.wind_gusts_10m[i] = 62;
       const { w, sticky } = await start({ now: at(4, 10, 12), forecast: fc, rain: rainPayload({ '2026-12-04T16:00': [1, 1, 1, 1, 1] }, sums) });
       expect(sticky.querySelector('small').textContent).toBe('משבים עד 62 קמ״ש');
+      w.stop();
+    });
+  });
+
+  describe('the screensaver weather', () => {
+    const sw = () => document.getElementById('saverwx');
+    const facts = () => [...sw().querySelectorAll('.fact')].map((e) => e.textContent);
+    const next = () => [...sw().querySelectorAll('.sw-next > span')].map((e) => e.textContent);
+
+    it('the sky now, the highest chance, the rain still to come and the next three hours', async () => {
+      const { w } = await start({ now: at(4, 10, 12) });
+      expect(sw().querySelector('.sw-now svg')).not.toBeNull();
+      expect(sw().querySelector('.sw-now b').textContent).toMatch(/^\d+°$/);
+      expect(facts()).toHaveLength(2);
+      expect(facts()[0]).toMatch(/^\d+%$/);
+      expect(facts()[1]).toMatch(new RegExp(`^כ־\\d+${S}מ״מ$`));
+      expect(next().map((t) => t.slice(0, 2))).toEqual(['11', '12', '13']);
+      w.stop();
+    });
+
+    it('without rain data there is no gauge row', async () => {
+      const { w } = await start({ now: at(4, 10, 12), rainStatus: 503 });
+      expect(facts()).toHaveLength(1);
+      expect(sw().querySelector('.f-gauge')).toBeNull();
+      w.stop();
+    });
+
+    it('a dry day has no fact rows', async () => {
+      const { w } = await start({ now: at(4, 10, 12), forecast: dryForecast(), rain: rainPayload({ '2026-12-04T12:00': [0, 0, 0, 0, 0.1] }, { '2026-12-04': [0, 0, 0, 0, 0] }) });
+      expect(sw().querySelector('.sw-facts')).toBeNull();
+      expect(next()).toHaveLength(3);
+      w.stop();
+    });
+
+    it('a storm hour gets a ring, a missing hour shows "—"', async () => {
+      const fc = dryForecast();
+      fc.hourly.weather_code[idx(fc, '2026-12-04T12:00')] = 95;
+      fc.hourly.temperature_2m[idx(fc, '2026-12-04T13:00')] = null;
+      const { w } = await start({ now: at(4, 10, 12), forecast: fc });
+      const spans = sw().querySelectorAll('.sw-next > span');
+      expect([...spans].map((s) => s.classList.contains('storm'))).toEqual([false, true, false]);
+      expect(spans[2].textContent).toBe('13—');
+      w.stop();
+    });
+
+    it('before network time (1970) it is empty', async () => {
+      const { w } = await start({ now: new Date(1970, 0, 1, 2, 0) });
+      expect(sw().innerHTML).toBe('');
       w.stop();
     });
   });

@@ -228,7 +228,7 @@ button:active { transform: scale(.97); }
 #sticky svg { width: 44px; height: 44px; flex: none; }
 #sticky small { font-size: 19px; font-weight: 600; line-height: 1.2; }
 #sticky.storm { background: var(--storm); color: #2A1208; }
-#daynote { left: 804px; top: 640px; width: 186px; padding: 22px 14px 18px; transform: rotate(3deg); }
+#daynote { left: 804px; top: 648px; width: 186px; padding: 22px 14px 18px; transform: rotate(3deg); }
 #sticky[hidden] ~ #daynote { top: 478px; } /* no weather note: the day note moves up */
 #daynote b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
 
@@ -464,8 +464,8 @@ button:active { transform: scale(.97); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   color: rgba(120, 66, 20, .55); font-family: var(--font-ui); font-weight: 700;
 }
-.nl-time { font-size: 200px; line-height: 1; }
-.nl-temp { font-size: 64px; }
+.nl-time { font-size: 330px; line-height: .9; letter-spacing: -6px; }
+.nl-temp { font-size: 110px; }
 
 /* the big index card every overlay uses (steps, settings, days, timer, shopping, greeting) */
 @keyframes cardIn { from { opacity: 0; transform: scale(.96) rotate(-.5deg); } to { opacity: 1; transform: rotate(-.5deg); } }
@@ -707,7 +707,10 @@ body.night .drops { color: var(--pop); }
 body.night .amt-tx b.maybe, body.night .amt-tx small { color: #AEBBD0; }
 body.night .gauge { background: #24324A; }
 
-/* ---------- screensaver: photo fills the screen, small clock in the corner ---------- */
+/* ---------- screensaver by day: the photo in the middle, the time and the age on the right, the
+   weather on the left; at night a big clock with the weather in a row under it ---------- */
+#saverwx { display: none; }
+#photo .capbox { display: contents; }
 body.saver #weather,
 body.saver #now,
 body.saver #sticky,
@@ -734,19 +737,28 @@ body.saver #photo .backdrop[src] {
   display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
   object-fit: cover; filter: blur(30px) brightness(.5); transform: scale(1.1);
 }
-body.saver #photo .frame { background: transparent; }
+body.saver #photo .frame {
+  position: absolute; left: 320px; top: 0; width: 640px; height: 800px;
+  overflow: hidden; background: transparent;
+}
+body.saver.pair #photo .frame { left: 0; width: 1280px; }
 body.saver #photo .frame img { object-fit: contain; }
 /* slow gentle zoom on screensaver photos */
 @keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.07); } }
 body.saver #photo .frame img.in { animation: kenburns 90s ease-in-out infinite alternate; }
-/* the photo's date in the corner, white on the picture */
-body.saver #photo .caption {
-  position: absolute; left: 32px; top: 24px; bottom: auto; right: auto; z-index: 2;
-  color: #fff; font-size: 26px; text-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+/* the age (big, first) and the photo's date at the foot of the right column, the heart above them */
+body.saver #photo .capbox {
+  display: flex; flex-direction: column; align-items: center;
+  position: absolute; right: 0; bottom: 40px; width: 320px; padding: 0 16px; z-index: 2;
 }
-body.saver #photo .caption .ago { color: #fff; }
-/* on the screensaver a favourite shows a filled heart under the caption; not tappable there */
-body.saver #photo .heart { left: 24px; top: 96px; bottom: auto; z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
+body.saver #photo .caption {
+  position: static; display: flex; flex-direction: column-reverse; align-items: center;
+  color: rgba(255, 255, 255, .88); font-size: 30px; font-weight: 600; line-height: 1.05;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+}
+body.saver #photo .caption .ago { color: #fff; font-size: 50px; font-weight: 700; opacity: 1; margin: 0 0 10px; }
+/* a favourite shows a filled heart; not tappable there */
+body.saver #photo .heart { position: static; margin-bottom: 4px; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
 body.saver #photo .heart:not(.on) { display: none; }
 /* then and now: two photos side by side, a year apart */
 #photo .frame .pair { position: absolute; inset: 0; display: flex; gap: 24px; padding: 48px 40px 120px; background: #0E1420; }
@@ -754,24 +766,84 @@ body.saver #photo .heart:not(.on) { display: none; }
 #photo .frame .pair img { position: static; flex: 1; min-height: 0; width: 100%; object-fit: contain; opacity: 1; transition: none; animation: none; }
 #photo .pair figcaption { font-family: var(--font-hand); font-size: 44px; font-weight: 700; color: #fff; text-align: center; line-height: 1.1; }
 #photo .pair figcaption span { display: block; font-size: 28px; font-weight: 600; opacity: .85; margin-top: 6px; }
-/* clock and temperature: flex items, so bidi can't merge them into one number ("19:3015°") */
-body.saver #clock {
+/* by day: the hour above the minutes in the right column */
+body.saver:not(.night):not(.pair) #clock {
+  top: 34px; right: 0; width: 320px; z-index: 2;
+  font-size: 222px; line-height: .84; letter-spacing: -6px; color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+}
+body.saver:not(.night):not(.pair) #clock .hm { display: flex; flex-direction: column; align-items: center; }
+body.saver:not(.night):not(.pair) #clock .sep { display: none; }
+body.saver:not(.night):not(.pair) #clock .mi { color: rgba(255, 255, 255, .78); }
+/* then and now keeps its small corner clock; flex items, so bidi can't merge the time and the
+   temperature into one number ("19:3015°") */
+body.saver.pair:not(.night) #clock {
   top: auto; bottom: 24px; right: 32px;
   display: flex; align-items: baseline; gap: 40px;
   font-size: 64px; color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, .55);
   z-index: 2;
 }
-body.saver #clock[data-temp]::after { content: attr(data-temp); font-size: .62em; opacity: .9; }
-/* at night the screensaver is only a big quiet clock on dark, drifting a little each minute */
-body.saver.night #photo { display: none; }
-body.saver.night #clock {
-  top: 250px; bottom: auto; right: 0; width: 1280px;
-  flex-direction: column; align-items: center; gap: 12px;
-  text-align: center; font-size: 260px; color: #9FB2CC; text-shadow: none;
-  transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease;
+body.saver.pair:not(.night) #clock[data-temp]::after { content: attr(data-temp); font-size: .62em; opacity: .9; }
+
+/* the weather: a column on the left by day */
+body.saver #saverwx {
+  display: flex; position: absolute; z-index: 2;
+  color: #fff; font-family: var(--font-ui); font-weight: 700;
 }
-body.saver.night #clock[data-temp]::after { font-size: .32em; }
+body.saver.pair #saverwx { display: none; }
+body.saver:not(.night) #saverwx {
+  left: 0; top: 0; width: 320px; height: 800px; padding: 40px 0 44px;
+  flex-direction: column; align-items: center; gap: 4px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .5);
+}
+#saverwx .sw-now { display: flex; flex-direction: column; align-items: center; }
+#saverwx .sw-now svg { width: 132px; height: 132px; }
+#saverwx .sw-now b { font-size: 124px; line-height: .9; letter-spacing: -3px; direction: ltr; }
+#saverwx .sw-facts { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
+#saverwx .fact { display: flex; align-items: center; gap: 14px; font-size: 52px; line-height: 1; color: #A9D2FF; }
+#saverwx .fact svg { width: 46px; height: 46px; flex: none; }
+#saverwx .f-drop path, #saverwx .f-gauge .water { fill: #A9D2FF; }
+#saverwx .f-gauge .tube, #saverwx .f-gauge .tick { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+#saverwx .f-gauge .tick { stroke-width: 2; }
+#saverwx .sw-next { margin-top: auto; display: flex; gap: 10px; }
+#saverwx .sw-next > span {
+  width: 92px; display: flex; flex-direction: column; align-items: center;
+  font-size: 26px; font-weight: 600; background: rgba(255, 255, 255, .12); border-radius: 30px; padding: 10px 0 8px;
+}
+#saverwx .sw-next b { font-weight: 600; }
+#saverwx .sw-next svg { width: 56px; height: 56px; }
+#saverwx .sw-next i { font-style: normal; font-size: 30px; font-weight: 700; }
+#saverwx .sw-next .storm { box-shadow: inset 0 0 0 3px var(--storm); }
+/* a running timer takes the place of the next hours */
+body.saver:not(.night) #timer.running {
+  left: 12px; top: auto; bottom: 44px; width: 296px; height: 128px; border-radius: 30px; font-size: 64px;
+}
+body.saver:not(.night) #timer.running ~ #saverwx .sw-next { visibility: hidden; }
+
+/* at night: a big quiet clock on dark with the weather in one row under it, drifting together */
+body.saver.night #photo { display: none; }
+body.saver.night #clock, body.saver.night #saverwx { transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease; }
+body.saver.night #clock {
+  top: 70px; right: 0; width: 1280px; text-align: center;
+  font-size: 460px; line-height: .86; letter-spacing: -9px; color: #8FA3BF; text-shadow: none;
+}
+body.saver.night #saverwx {
+  left: 0; top: 520px; width: 1280px; height: 220px;
+  justify-content: center; align-items: center; gap: 56px; color: #8FA3BF;
+}
+body.saver.night #saverwx .sw-now { flex-direction: row; gap: 12px; direction: ltr; }
+body.saver.night #saverwx .sw-now svg { width: 120px; height: 120px; }
+body.saver.night #saverwx .sw-now b { font-size: 130px; line-height: 1; }
+body.saver.night #saverwx .sw-facts { margin-top: 0; gap: 12px; }
+body.saver.night #saverwx .fact { color: #7FA6D6; }
+body.saver.night #saverwx .f-drop path, body.saver.night #saverwx .f-gauge .water { fill: #7FA6D6; }
+body.saver.night #saverwx .f-gauge .tube, body.saver.night #saverwx .f-gauge .tick { stroke: #8FA3BF; }
+body.saver.night #saverwx .sw-next { margin-top: 0; }
+body.saver.night #saverwx .sw-next > span { background: rgba(143, 163, 191, .12); }
+body.saver.night #saverwx .sw-next .storm { box-shadow: inset 0 0 0 3px #E0773F; }
+/* white clouds would be the brightest thing in the room */
+body.saver.night #saverwx svg [fill="#FFFFFF"] { fill: currentColor; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

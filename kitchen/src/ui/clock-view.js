@@ -3,7 +3,7 @@ import { loadSettings } from '../settings.js';
 
 // Clock + date, night class, morning tick reset, and a once-a-day reload at 03:00.
 // The 1970 clock before network time shows "—" and changes nothing else.
-export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceNight = null, uptimeMs = () => performance.now(), canReload = () => true }) {
+export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceNight = null, uptimeMs = () => performance.now(), canReload = () => true, random = Math.random }) {
   let shown = '';
   function tick() {
     const d = now();
@@ -12,10 +12,12 @@ export function startClock(el, { ticks, onNewDay, now = () => new Date(), forceN
     if (text !== shown) {
       shown = text;
       const [t, date] = text.split('|');
-      el.innerHTML = `${t}<span class="date">${date}</span>`;
-      // Small drift each minute for the night screensaver clock (avoids burn-in).
-      el.style.setProperty('--dx', `${Math.round(Math.random() * 160 - 80)}px`);
-      el.style.setProperty('--dy', `${Math.round(Math.random() * 120 - 60)}px`);
+      const [hh, mm] = t.split(':');
+      const hm = mm === undefined ? t : `<span class="hh">${hh}</span><span class="sep">:</span><span class="mi">${mm}</span>`;
+      el.innerHTML = `<span class="hm">${hm}</span><span class="date">${date}</span>`;
+      // Small drift each minute for the night screensaver clock and its weather (avoids burn-in).
+      document.body.style.setProperty('--dx', `${Math.round(random() * 80 - 40)}px`);
+      document.body.style.setProperty('--dy', `${Math.round(random() * 40 - 20)}px`);
     }
     if (!valid) return;
     const s = loadSettings();
