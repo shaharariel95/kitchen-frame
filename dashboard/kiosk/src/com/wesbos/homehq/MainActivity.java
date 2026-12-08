@@ -134,6 +134,7 @@ public class MainActivity extends Activity {
   private LinearLayout portalBar;
   private TextView portalText;
   private WifiReconnect wifiReconnect;
+  private static boolean wifiStartupChecked; // once per process, UI thread only
 
   // Once a minute for the kiosk's whole life; only acts while the kiosk is on screen.
   private final Runnable wifiCheck = new Runnable() {
@@ -370,6 +371,10 @@ public class MainActivity extends Activity {
       }
     });
     handler.postDelayed(wifiCheck, WifiReconnect.CHECK_MS);
+    if (!wifiStartupChecked) {
+      wifiStartupChecked = true;
+      new Thread(wifiReconnect::startupCheck, "wifi-startup-check").start();
+    }
   }
 
   private WifiManager wifiManager() {
