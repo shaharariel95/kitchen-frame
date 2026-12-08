@@ -20,8 +20,11 @@ npx vitest run
 
 Dev-only URL switches: `?fake=down` (weather offline), `?fake=norain` (only the rain amounts
 offline: looks as before them), `?fake=storm` (thunder now), `?fake=maybe` (only 1 of 5 forecasts
-wet around noon), `?fake=calm` (dry today and tomorrow), `?fake=nophotos`, `?debugTimers=1`
-(screensaver after 10 s), `?night=1` (force night mode).
+wet around noon), `?fake=calm` (dry today and tomorrow), `?fake=nophotos`, `?fake=nowifi` (Wi-Fi
+on but not connected, no forecast at all), `?fake=wifioff` (Wi-Fi switched off), `?fake=nointernet`
+(Wi-Fi up, no internet), `?fake=noweather` (internet fine, the weather service failing); the last
+three serve a forecast from 3 hours ago, and their note shows after 2 minutes. `?clock=1970` (the
+clock before network time), `?debugTimers=1` (screensaver after 10 s), `?night=1` (force night mode).
 
 ## Build and install (Windows, PowerShell, from the repo root)
 
@@ -61,6 +64,9 @@ New photos appear within one photo interval (default 2 minutes). JPG, PNG and We
 - Under the hours: today's low–high (in the evening, tonight's low) and the Hebrew date.
 - Notes beside מחר: the top one warns of a storm or rain; the one under it shows a holiday or
   Hanukkah candle, the best time to go out, a dressing hint or the birthday.
+- A blue-grey note in the weather note's place (and on the screensaver) says why the forecast is
+  old or missing: אין Wi-Fi, אין אינטרנט or אין חיבור לשירות מזג האוויר. The frame rejoins Wi-Fi by
+  itself; the note goes once a fresh forecast arrives.
 - Any card left open closes itself after 2 quiet minutes (the recipe after 10; never the timer alarm).
 
 ## What the colours mean

@@ -81,5 +81,15 @@ export const UMBRELLA_SVG = svg(
   `<path d="M24 25v13a4 4 0 0 1-8 0" stroke="${INK}" stroke-width="3"/>`
 );
 
+// The connection problem notes: Wi-Fi, globe and cloud strokes, each crossed out corner to corner.
+const stroke = (inner) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  inner + '<path d="M3.5 3.5l17 17"/></svg>';
+export const PROBLEM_SVG = {
+  wifi: stroke('<path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.3a10 10 0 0 1 13 0M9 15.8a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none"/>'),
+  net: stroke('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/>'),
+  cloud: stroke('<path d="M7 18.5h10a4 4 0 0 0 .7-7.9A6 6 0 0 0 6.4 10 4.3 4.3 0 0 0 7 18.5z"/>'),
+};
+
 // The favourite heart (recipe card and photos): outline, filled when on.
 export const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3.2 5 6.6 5c2.1 0 3.7 1.2 4.6 2.6l.8 1.2.8-1.2C13.7 6.2 15.3 5 17.4 5 20.8 5 23 8.4 21.6 11.7 19.5 16.4 12 21 12 21z"/></svg>';

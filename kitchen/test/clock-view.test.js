@@ -31,6 +31,14 @@ describe('clock markup and drift', () => {
     expect(el.firstChild.textContent).toBe('—');
     expect(el.querySelector('.hh')).toBeNull();
   });
+  it('the 1970 clock says it is waiting for network time; a set clock shows the date', () => {
+    const el = document.createElement('div');
+    startClock(el, { ticks, onNewDay() {}, now: () => new Date(1970, 0, 1, 2, 0) }).stop();
+    expect(el.querySelector('.date.wait').textContent).toBe('מחכה לשעה מהרשת');
+    startClock(el, { ticks, onNewDay() {}, now: at12, forceNight: false }).stop();
+    expect(el.querySelector('.date.wait')).toBeNull();
+    expect(el.querySelector('.date').textContent).not.toBe('');
+  });
   it('drifts at most 40px across and 20px up and down', () => {
     const drift = (r) => {
       startClock(document.createElement('div'), { ticks, onNewDay() {}, now: at12, forceNight: false, random: () => r }).stop();

@@ -55,6 +55,7 @@ button:active { transform: scale(.97); }
   margin-top: 14px; /* date top at y≈156 */
   margin-right: 6px;
 }
+#clock .date.wait { font-size: 30px; opacity: .8; } /* "מחכה לשעה מהרשת" under the 1970 clock's dash */
 
 /* ---------- weather: 24 hour magnets that scroll sideways, labels under them ---------- */
 #weather {
@@ -231,6 +232,12 @@ button:active { transform: scale(.97); }
 #daynote { left: 804px; top: 648px; width: 186px; padding: 22px 14px 18px; transform: rotate(3deg); }
 #sticky[hidden] ~ #daynote { top: 478px; } /* no weather note: the day note moves up */
 #daynote b { white-space: nowrap; font-size: 22px; letter-spacing: -.5px; } /* "10:00–13:00" on one line */
+/* a connection problem in the weather note's place: blue-grey paper, magnet and icon */
+#sticky.problem { top: 464px; background: #E4E9F1; color: #1F2A44; } /* clear of the stale "עודכן לפני" label */
+#sticky.problem ~ #daynote { top: 670px; }
+#sticky.problem::before { background: #5B6B86; }
+#sticky.problem svg { width: 48px; height: 48px; color: #5B6B86; }
+#sticky.problem small { color: #4A5672; }
 
 /* ---------- recipe popup: the taped, lined index card, opened from the שייק magnet ---------- */
 .recipe-card {
@@ -691,6 +698,8 @@ body.night #sticky, body.night #daynote { background: var(--paper); color: var(-
 /* the frame's WebView drew stray lines through rotated yellow-on-dark text; a layer of its own avoids that */
 body.night #sticky, body.night #daynote { will-change: transform; }
 body.night #sticky.storm { color: #FFB48A; box-shadow: inset 0 6px 0 var(--storm), 0 6px 12px rgba(0, 0, 0, .3); }
+body.night #sticky.problem { color: #C9D6E8; box-shadow: inset 0 6px 0 #8FA3BF, 0 6px 12px rgba(0, 0, 0, .3); }
+body.night #sticky.problem svg, body.night #sticky.problem small { color: #8FA3BF; }
 body.night .recipe-card .to-list { background: var(--paper); color: var(--sun); box-shadow: inset 0 6px 0 var(--sun), 0 2px 4px rgba(0, 0, 0, .18); }
 body.night #dark { box-shadow: 0 0 0 2px #5A6C8C; }
 /* "now" at night: dark like the notes, a yellow temperature and a yellow ring instead of the fill */
@@ -815,6 +824,13 @@ body.saver:not(.night) #saverwx {
 #saverwx .sw-next svg { width: 56px; height: 56px; }
 #saverwx .sw-next i { font-style: normal; font-size: 30px; font-weight: 700; }
 #saverwx .sw-next .storm { box-shadow: inset 0 0 0 3px var(--storm); }
+/* a connection problem takes the weather's place */
+#saverwx .sw-problem {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px;
+  color: #A9D2FF; font: 700 46px/1.1 var(--font-hand); text-align: center;
+}
+#saverwx .sw-problem svg { width: 96px; height: 96px; color: #fff; }
+#saverwx .sw-problem small { font-size: 30px; font-weight: 600; color: rgba(255, 255, 255, .85); }
 /* a running timer takes the place of the next hours */
 body.saver:not(.night) #timer.running {
   left: 12px; top: auto; bottom: 44px; width: 296px; height: 128px; border-radius: 30px; font-size: 64px;
@@ -832,6 +848,10 @@ body.saver.land:not(.night):not(.pair) #saverwx .sw-facts { margin-top: 14px; ga
 body.saver.land:not(.night):not(.pair) #saverwx .fact { font-size: 42px; gap: 12px; }
 body.saver.land:not(.night):not(.pair) #saverwx .fact svg { width: 36px; height: 36px; }
 body.saver.land:not(.night):not(.pair) #saverwx .sw-next { display: none; }
+/* the weather service's three-line text would reach the age under it */
+body.saver.land:not(.night):not(.pair) #saverwx .sw-problem.cloud { gap: 6px; font-size: 38px; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-problem.cloud svg { width: 72px; height: 72px; }
+body.saver.land:not(.night):not(.pair) #saverwx .sw-problem.cloud small { font-size: 26px; }
 /* a two-line age leaves no room for the heart above it, so it sits beside the date */
 body.saver.land:not(.night):not(.pair) #photo .capbox {
   display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center; column-gap: 4px; bottom: 36px;
@@ -865,6 +885,8 @@ body.saver.night #saverwx .f-gauge .tube, body.saver.night #saverwx .f-gauge .ti
 body.saver.night #saverwx .sw-next { margin-top: 0; }
 body.saver.night #saverwx .sw-next > span { background: rgba(143, 163, 191, .12); }
 body.saver.night #saverwx .sw-next .storm { box-shadow: inset 0 0 0 3px #E0773F; }
+body.saver.night #saverwx .sw-problem { color: #7FA6D6; }
+body.saver.night #saverwx .sw-problem svg, body.saver.night #saverwx .sw-problem small { color: #8FA3BF; }
 /* white clouds, the yellow sun, moon and bolt and the bright drops would be the brightest things in the room */
 body.saver.night #saverwx svg [fill="#FFFFFF"] { fill: currentColor; }
 body.saver.night #saverwx .i-warm { fill: #A88F55; }

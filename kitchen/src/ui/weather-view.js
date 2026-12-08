@@ -2,7 +2,8 @@ import {
   fetchWeather, fetchRain, hoursFrom, rainAlert, rainHours, daysFrom, dayHint, sunEvents, bestTimeOut, stormAlert, rangeLabel, dayHours,
   hourDrops, dayRain, nightRain, isNightPart, mmText, hourKey, saverWeather,
 } from '../weather.js';
-import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG } from '../icons.js';
+import { iconFor, UMBRELLA_SVG, SUN_SMALL_SVG, PROBLEM_SVG } from '../icons.js';
+import { fetchStatus, brokenLink, problemNote } from '../connection.js';
 import { LOCATION, BIRTHDAY } from '../config.js';
 import { isClockValid, formatHebrewCalendar, birthdayToday } from '../time.js';
 import { holidayNote } from '../holidays.js';
@@ -171,11 +172,17 @@ function saverHtml(w) {
     (facts ? `<div class="sw-facts">${facts}</div>` : '') + `<div class="sw-next">${next}</div>`;
 }
 
-// Renders the hourly magnets into `el`, the storm/rain note into `stickyEl`, tomorrow into
-// `daysEl`, everything else (holiday, best time out, hint, birthday) into `dayEl` and the
-// screensaver's weather into `saverEl`; refreshes every 10 min.
+// The screensaver's weather when a connection problem stops the forecast.
+const saverProblemHtml = (p) => `<div class="sw-problem ${p.icon}">${PROBLEM_SVG[p.icon]}<span>${p.big}</span>` +
+  `${p.small ? `<small>${p.small}</small>` : ''}</div>`;
+
+// Renders the hourly magnets into `el`, the storm/rain note (or a connection problem) into
+// `stickyEl`, tomorrow into `daysEl`, everything else (holiday, best time out, hint, birthday)
+// into `dayEl` and the screensaver's weather into `saverEl`; refreshes every 10 min.
+// `elapsed` is a clock that doesn't jump when network time arrives (for the problem's 2 minutes).
 export function startWeather(el, stickyEl, {
   fetch = window.fetch.bind(window), now = () => new Date(), overlayEl = null, daysEl = null, dayEl = null, nowEl = null, saverEl = null, birth = BIRTH,
+  elapsed = () => performance.now(),
 } = {}) {
   let timer = null;
   let stopped = false;
@@ -185,6 +192,27 @@ export function startWeather(el, stickyEl, {
   let lastStale = false;
   let scrolledAt = 0;
   let summaryText = '';
+  let status = null; // the kiosk's /api/status, read only while the forecast isn't fresh
+  let problemSince = null;
+
+  function problem(stale, t) {
+    const fresh = !!last && !stale;
+    if (!brokenLink(status, fresh)) {
+      problemSince = null;
+      return null;
+    }
+    if (problemSince === null) {
+      problemSince = elapsed();
+    }
+    return problemNote({ status, fresh, lastedMs: elapsed() - problemSince, fetchedAt: last ? last.fetchedAt : null, now: t });
+  }
+
+  function showProblem(p) {
+    stickyEl.classList.remove('storm');
+    stickyEl.classList.add('problem');
+    stickyEl.innerHTML = `${PROBLEM_SVG[p.icon]}<span>${p.big}</span>${p.small ? `<small>${p.small}</small>` : ''}`;
+    stickyEl.hidden = false;
+  }
 
   // The day note: holiday or Hanukkah candle, then the best time out, then the hint, then the birthday.
   function dayNote(t, forecast, sunset) {
@@ -202,18 +230,22 @@ export function startWeather(el, stickyEl, {
 
   function hideAll() {
     stickyEl.hidden = true;
-    stickyEl.classList.remove('storm');
+    stickyEl.classList.remove('storm', 'problem');
     if (daysEl) { daysEl.hidden = true; daysEl.innerHTML = ''; }
   }
 
   function render(stale) {
     const t = now();
     lastStale = stale;
+    const trouble = problem(stale, t);
     if (!last || !isClockValid(t)) { // nothing yet, or the 1970 clock before network time
       el.innerHTML = `<div class="magnets">${placeholders()}</div>`;
       if (nowEl) { nowEl.innerHTML = nowHtml(null); nowEl.classList.remove('storm'); }
-      if (saverEl) saverEl.innerHTML = '';
+      if (saverEl) saverEl.innerHTML = trouble ? saverProblemHtml(trouble) : '';
       hideAll();
+      if (trouble) {
+        showProblem(trouble);
+      }
       if (isClockValid(t)) dayNote(t, null, null); // the holiday and the birthday need no weather
       else if (dayEl) dayEl.hidden = true;
       return;
@@ -227,7 +259,7 @@ export function startWeather(el, stickyEl, {
     // The screensaver clock shows the current temperature next to it.
     const clockEl = document.getElementById('clock');
     if (clockEl && hours[0]) clockEl.dataset.temp = `${hours[0].temp}°`;
-    if (saverEl) saverEl.innerHTML = saverHtml(saverWeather(last.forecast, amounts, t));
+    if (saverEl) saverEl.innerHTML = trouble ? saverProblemHtml(trouble) : saverHtml(saverWeather(last.forecast, amounts, t));
     const ago = stale ? `<span class="updated">${agoText(t.getTime() - last.fetchedAt)}</span>` : '';
     // Keep the user's sideways scroll while they are using it; drift back to "now" after 30 s.
     const prev = el.querySelector('.magnets');
@@ -255,6 +287,11 @@ export function startWeather(el, stickyEl, {
     const todayMm = days[0] ? mmText((dayRainOf(amounts, days[0].key) || {}).median) : '';
     const nightMm = isNightPart(last.forecast, t) ? mmText(nightRain(amounts, last.forecast, t)) : null;
     const amountLine = nightMm === null ? (todayMm ? `${todayMm} היום` : '') : (nightMm ? `עוד ${nightMm} הלילה` : '');
+    if (trouble) {
+      showProblem(trouble);
+      return;
+    }
+    stickyEl.classList.remove('problem');
     stickyEl.classList.toggle('storm', !!storm);
     if (storm) {
       const when = storm.start.getHours() === t.getHours() ? 'עכשיו' : `מ־${pad2(storm.start.getHours())}:00`;
@@ -286,6 +323,10 @@ export function startWeather(el, stickyEl, {
       ]);
       if (stopped) return;
       if (rainData) amounts = rainData;
+      status = data && data.stale === false ? null : await fetchStatus({ fetch });
+      if (stopped) {
+        return;
+      }
       const prev = last;
       let ok = false;
       if (data) {

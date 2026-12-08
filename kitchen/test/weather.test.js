@@ -115,12 +115,20 @@ describe('weather view', () => {
     return [document.getElementById('weather'), document.getElementById('sticky'), document.getElementById('days'), document.getElementById('daynote')];
   };
   const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
-  // `fetch` answers the main forecast; /api/rain goes to `rainFetch`, which fails unless a test gives one.
+  // `fetch` answers the main forecast; /api/rain goes to `rainFetch`, which fails unless a test gives
+  // one, and /api/status to `statusFetch` (404 unless given, like a kiosk without it).
   const opts = (o) => {
     const rain = o.rainFetch || (async () => resp(503, {}));
+    const status = o.statusFetch || (async () => resp(404, { error: 'not-found' }));
+    const route = (url) => {
+      if (String(url).startsWith('/api/rain')) {
+        return rain(url);
+      }
+      return String(url).startsWith('/api/status') ? status(url) : o.fetch(url);
+    };
     return {
       ...o,
-      fetch: (url) => (String(url).startsWith('/api/rain') ? rain(url) : o.fetch(url)),
+      fetch: route,
       daysEl: document.getElementById('days'), dayEl: document.getElementById('daynote'), nowEl: document.getElementById('now'),
     };
   };
@@ -631,5 +639,103 @@ describe('rain amounts from five forecasts', () => {
       expect(sw().innerHTML).toBe('');
       w.stop();
     });
+  });
+});
+
+describe('connection problem note', () => {
+  const resp = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  const st = (wifi, internet) => ({ wifi, internet, weather: { okAt: null, error: null } });
+  const rainy = () => {
+    const f = dryForecast();
+    f.hourly.weather_code[idx(f, '2026-12-02T18:00')] = 63;
+    return f;
+  };
+  const setup = () => {
+    document.body.innerHTML = '<div id="weather"></div><div id="sticky" hidden></div><div id="days" hidden></div><div id="daynote" hidden></div><div id="now"></div><div id="saverwx"></div>';
+    return [document.getElementById('weather'), document.getElementById('sticky'), document.getElementById('saverwx')];
+  };
+  // `weather` answers /api/weather, `status` /api/status (null: 404, an older kiosk); rain always fails.
+  const start = (box) => {
+    const [el, sticky, saver] = setup();
+    const calls = [];
+    const fetch = async (url) => {
+      calls.push(String(url));
+      if (String(url).startsWith('/api/status')) {
+        return box.status ? resp(200, box.status) : resp(404, { error: 'not-found' });
+      }
+      if (String(url).startsWith('/api/rain')) {
+        return resp(503, {});
+      }
+      return box.weather();
+    };
+    const w = startWeather(el, sticky, { fetch, now: () => at(2, 14, 10), saverEl: saver, elapsed: () => Date.now() });
+    return { w, sticky, saver, calls };
+  };
+  const stale = (f) => () => resp(200, { fetchedAt: at(2, 11, 10).getTime(), stale: true, forecast: f });
+
+  it('without /api/status a stale rain note shows exactly as today', async () => {
+    vi.useFakeTimers();
+    const { w, sticky, saver } = start({ status: null, weather: stale(rainy()) });
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(sticky.hidden).toBe(false);
+    expect(sticky.classList.contains('problem')).toBe(false);
+    expect(sticky.textContent).toContain('גשם מ־18:00');
+    expect(saver.querySelector('.sw-problem')).toBeNull();
+    expect(saver.querySelector('.sw-now')).not.toBeNull();
+    w.stop();
+  });
+
+  it('no internet: silent for 2 minutes, then replaces the stale rain note; the screensaver too', async () => {
+    vi.useFakeTimers();
+    const { w, sticky, saver } = start({ status: st('connected', false), weather: stale(rainy()) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sticky.classList.contains('problem')).toBe(false);
+    expect(sticky.textContent).toContain('גשם');
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(sticky.classList.contains('problem')).toBe(false);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(sticky.classList.contains('problem')).toBe(true);
+    expect(sticky.hidden).toBe(false);
+    expect(sticky.querySelector('span').textContent).toBe('אין אינטרנט');
+    expect(sticky.querySelector('small').textContent).toBe('התחזית מלפני 3 שעות');
+    expect(sticky.textContent).not.toContain('גשם');
+    expect(saver.querySelector('.sw-problem').textContent).toBe('אין אינטרנטהתחזית מלפני 3 שעות');
+    expect(saver.querySelector('.sw-now')).toBeNull();
+    w.stop();
+  });
+
+  it('gone as soon as a fresh forecast arrives; fresh data never asks for the status', async () => {
+    vi.useFakeTimers();
+    const box = { status: st('connected', true), weather: stale(rainy()) };
+    const { w, sticky, calls } = start(box);
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    expect(sticky.querySelector('span').textContent).toBe('אין חיבור לשירות מזג האוויר');
+    box.weather = () => resp(200, { fetchedAt: at(2, 14, 0).getTime(), stale: false, forecast: rainy() });
+    calls.length = 0;
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(sticky.classList.contains('problem')).toBe(false);
+    expect(sticky.textContent).toContain('גשם מ־18:00');
+    expect(calls.some((u) => u.startsWith('/api/status'))).toBe(false);
+    w.stop();
+  });
+
+  it('no Wi-Fi and no forecast at all: the note over the placeholders, no small line about the forecast', async () => {
+    vi.useFakeTimers();
+    const { w, sticky, saver } = start({ status: st('disconnected', false), weather: () => resp(503, { error: 'unavailable' }) });
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    expect(sticky.hidden).toBe(false);
+    expect(sticky.querySelector('span').textContent).toBe('אין Wi-Fi');
+    expect(sticky.querySelector('small').textContent).toBe('מנסה להתחבר שוב');
+    expect(sticky.querySelector('svg')).not.toBeNull();
+    expect(saver.querySelector('.sw-problem span').textContent).toBe('אין Wi-Fi');
+    w.stop();
+  });
+
+  it('Wi-Fi switched off says so', async () => {
+    vi.useFakeTimers();
+    const { w, sticky } = start({ status: st('off', false), weather: stale(rainy()) });
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    expect(sticky.querySelector('small').textContent).toBe('הוויי-פיי כבוי');
+    w.stop();
   });
 });

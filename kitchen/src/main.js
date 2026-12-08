@@ -53,6 +53,9 @@ const PARAMS = new URLSearchParams(location.search);
 const DEBUG_TIMERS = PARAMS.get('debugTimers') === '1';
 const FORCE_NIGHT = PARAMS.has('night') ? PARAMS.get('night') === '1' : null;
 const saverMs = (s) => (DEBUG_TIMERS ? 10 * 1000 : s.screensaverMin * 60 * 1000);
+// Dev: ?clock=1970 keeps the clock a frame has after a power cut, before network time.
+const CLOCK_1970 = import.meta.env.DEV && PARAMS.get('clock') === '1970';
+const now = () => (CLOCK_1970 ? new Date(1970, 0, 1, 2, 0) : new Date());
 
 export function mount(root) {
   root.innerHTML =
@@ -75,7 +78,7 @@ export function mount(root) {
     '<div id="overlay" hidden></div>';
   const weather = startWeather(root.querySelector('#weather'), root.querySelector('#sticky'), {
     fetch: apiFetch, overlayEl: root.querySelector('#overlay'), daysEl: root.querySelector('#days'), dayEl: root.querySelector('#daynote'), nowEl: root.querySelector('#now'),
-    saverEl: root.querySelector('#saverwx'),
+    saverEl: root.querySelector('#saverwx'), now,
   });
   const ticks = createTicks({ now: () => new Date(), nightEnd: () => loadSettings().nightEnd });
   const newDay = ticks.resetIfNewDay(); // before the first render; the clock checks again every second
@@ -89,7 +92,7 @@ export function mount(root) {
   startSettings(root.querySelector('#gear'), root.querySelector('#overlay'), { photoCount: () => photoDeck.size() });
   // Each morning the ticks clear and the card moves on to the next smoothie.
   startClock(root.querySelector('#clock'), {
-    ticks, onNewDay: recipeView.newDay, forceNight: FORCE_NIGHT,
+    ticks, onNewDay: recipeView.newDay, forceNight: FORCE_NIGHT, now,
     // never reload in the middle of a timer or an open card
     canReload: () => root.querySelector('#overlay').hidden && !root.querySelector('#timer.running'),
   });

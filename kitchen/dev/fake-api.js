@@ -5,6 +5,10 @@
 //   ?fake=maybe     -> today a 33–43% chance around noon, and only 1 of 5 forecasts wet
 //   ?fake=calm      -> today and tomorrow dry, no rain in any forecast
 //   ?fake=nophotos  -> /api/photos gives an empty list, reason "empty"
+//   ?fake=nowifi    -> Wi-Fi on but not connected; the weather answers 503 (no cache)
+//   ?fake=wifioff   -> Wi-Fi switched off; the weather answers its cache from 3 hours ago
+//   ?fake=nointernet -> Wi-Fi up, no internet; the weather answers its cache from 3 hours ago
+//   ?fake=noweather -> internet fine, the weather service fails; cache from 3 hours ago
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +86,28 @@ function rainFor(fake) {
   return { fetchedAt: Date.now(), stale: false, forecast: body };
 }
 
+const OFFLINE = {
+  nowifi: { wifi: 'disconnected', internet: false, error: 'dns' },
+  wifioff: { wifi: 'off', internet: false, error: 'dns' },
+  nointernet: { wifi: 'connected', internet: false, error: 'timeout' },
+  noweather: { wifi: 'connected', internet: true, error: 'http-503' },
+};
+const CACHE_AGE_MS = 3 * 3600 * 1000;
+
+// The kiosk's /api/status for the ?fake switch.
+function statusFor(fake) {
+  const off = OFFLINE[fake];
+  if (!off) {
+    return { wifi: 'connected', internet: true, weather: { okAt: Date.now(), error: null } };
+  }
+  return { wifi: off.wifi, internet: off.internet, weather: { okAt: fake === 'nowifi' ? null : Date.now() - CACHE_AGE_MS, error: off.error } };
+}
+
+// A cached answer, as the kiosk gives it when the fetch fails.
+function stale(body) {
+  return { ...body, fetchedAt: Date.now() - CACHE_AGE_MS, stale: true };
+}
+
 export function fakeApi() {
   return {
     name: 'kitchen-fake-api',
@@ -97,6 +123,9 @@ export function fakeApi() {
           const level = url.searchParams.get('brightness');
           console.log('[screen]', level !== null ? `brightness=${level}` : `state=${url.searchParams.get('state')}`);
           return json(res, 200, level !== null ? { brightness: Number(level) } : { screen: url.searchParams.get('state') });
+        }
+        if (url.pathname === '/api/status') {
+          return json(res, 200, statusFor(fake));
         }
         if (url.pathname === '/api/photos') {
           const photos = fake === 'nophotos'
@@ -123,10 +152,13 @@ export function fakeApi() {
               || !url.searchParams.has('lat') || !url.searchParams.has('lon')) {
             return json(res, 400, { error: 'bad-location' });
           }
-          if (fake === 'down') return json(res, 503, { error: 'unavailable' });
+          if (fake === 'down' || fake === 'nowifi') return json(res, 503, { error: 'unavailable' });
           if (url.pathname === '/api/rain') {
             if (fake === 'norain') return json(res, 503, { error: 'unavailable' });
-            return json(res, 200, rainFor(fake));
+            return json(res, 200, OFFLINE[fake] ? stale(rainFor(fake)) : rainFor(fake));
+          }
+          if (OFFLINE[fake]) {
+            return json(res, 200, stale(weatherFor(fake)));
           }
           const body = weatherFor(fake);
           // ?fake=storm: thunder this hour and the next, gusts up to 65 km/h.
