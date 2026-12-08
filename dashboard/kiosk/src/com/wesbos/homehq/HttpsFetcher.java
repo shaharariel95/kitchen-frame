@@ -31,7 +31,9 @@ final class HttpsFetcher implements WeatherService.Fetcher {
       conn.setReadTimeout(READ_TIMEOUT_MS);
       conn.setRequestMethod("GET");
       int code = conn.getResponseCode();
-      if (code != 200) throw new IOException("HTTP " + code);
+      if (code != 200) {
+        throw new WeatherService.HttpError(code);
+      }
       InputStream in = conn.getInputStream();
       try {
         ByteArrayOutputStream out = new ByteArrayOutputStream();

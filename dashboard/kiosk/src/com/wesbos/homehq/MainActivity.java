@@ -17,6 +17,8 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.net.http.SslError;
+import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -49,6 +51,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.net.ssl.X509TrustManager;
@@ -130,6 +133,20 @@ public class MainActivity extends Activity {
   private long lastTimeNudge = -TIME_NUDGE_MS;
   private LinearLayout portalBar;
   private TextView portalText;
+  private WifiReconnect wifiReconnect;
+
+  // Once a minute for the kiosk's whole life; only acts while the kiosk is on screen.
+  private final Runnable wifiCheck = new Runnable() {
+    @Override
+    public void run() {
+      if (resumed) {
+        wifiReconnect.check(SystemClock.elapsedRealtime());
+      } else {
+        wifiReconnect.reset();
+      }
+      handler.postDelayed(this, WifiReconnect.CHECK_MS);
+    }
+  };
 
   private final Runnable retry = new Runnable() {
     @Override
@@ -341,6 +358,68 @@ public class MainActivity extends Activity {
     IntentFilter connectivity = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
     connectivity.addAction(Intent.ACTION_TIME_CHANGED); // network time arrived after a power cut
     registerReceiver(networkChange, connectivity);
+    wifiReconnect = new WifiReconnect(new WifiRadio(), new WifiReconnect.Log() {
+      @Override
+      public void info(String message) {
+        Log.i(TAG, message);
+      }
+
+      @Override
+      public void warn(String message) {
+        Log.w(TAG, message);
+      }
+    });
+    handler.postDelayed(wifiCheck, WifiReconnect.CHECK_MS);
+  }
+
+  private WifiManager wifiManager() {
+    return (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+  }
+
+  /** "off", "disconnected" or "connected"; safe off the UI thread. */
+  private String wifiState() {
+    WifiManager wm = wifiManager();
+    if (wm == null || !wm.isWifiEnabled()) {
+      return NetStatus.WIFI_OFF;
+    }
+    return wifiConnected() ? NetStatus.WIFI_CONNECTED : NetStatus.WIFI_DISCONNECTED;
+  }
+
+  private final class WifiRadio implements WifiReconnect.Radio {
+    @Override
+    public boolean enabled() {
+      WifiManager wm = wifiManager();
+      return wm != null && wm.isWifiEnabled();
+    }
+
+    @Override
+    public boolean connected() {
+      return wifiConnected();
+    }
+
+    @Override
+    public int[] saved() {
+      WifiManager wm = wifiManager();
+      List<WifiConfiguration> configs = wm == null ? null : wm.getConfiguredNetworks();
+      if (configs == null) {
+        return new int[0];
+      }
+      int[] ids = new int[configs.size()];
+      for (int i = 0; i < ids.length; i++) {
+        ids[i] = configs.get(i).networkId;
+      }
+      return ids;
+    }
+
+    @Override
+    public boolean enable(int id) {
+      return wifiManager().enableNetwork(id, false);
+    }
+
+    @Override
+    public boolean reconnect() {
+      return wifiManager().reconnect();
+    }
   }
 
   @Override
@@ -464,7 +543,9 @@ public class MainActivity extends Activity {
     };
     WeatherService weather = new WeatherService(fetcher, new File(getFilesDir(), WeatherService.cacheName()), clock);
     WeatherService rain = WeatherService.rain(fetcher, new File(getFilesDir(), WeatherService.rainCacheName()), clock);
-    return new LocalApi(photos, weather).withRain(rain).withPhotoInfo(PhotoPrep::taken).withScreen(new LocalApi.Screen() {
+    NetStatus status = new NetStatus(this::wifiState, () -> probePortal() == PROBE_ONLINE, weather,
+        SystemClock::elapsedRealtime);
+    return new LocalApi(photos, weather).withRain(rain).withStatus(status).withPhotoInfo(PhotoPrep::taken).withScreen(new LocalApi.Screen() {
       @Override
       public void setDark(boolean dark) {
         runOnUiThread(() -> {

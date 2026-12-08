@@ -20,6 +20,8 @@ SOURCES = [
     PKG / "WeatherService.java",
     PKG / "PhotoStore.java",
     PKG / "LocalApi.java",
+    PKG / "NetStatus.java",
+    PKG / "WifiReconnect.java",
 ]
 TESTS = KIOSK / "test/KitchenApiTests.java"
 

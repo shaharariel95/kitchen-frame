@@ -103,16 +103,22 @@ public class KitchenApiTests {
     weatherChecks();
     photoChecks();
     apiChecks();
+    statusChecks();
+    reconnectChecks();
   }
 
   static class FakeFetcher implements WeatherService.Fetcher {
     int calls;
     boolean fail;
+    IOException error = null;
     String body = "{\"x\":1}";
     String url;
     public String get(String url) throws IOException {
       calls++;
       this.url = url;
+      if (error != null) {
+        throw error;
+      }
       if (fail) throw new IOException("down");
       return body;
     }
@@ -412,9 +418,167 @@ public class KitchenApiTests {
       File gone = new File(System.getProperty("java.io.tmpdir"), "homehq-api-gone-" + System.nanoTime());
       r = new LocalApi(new PhotoStore(gone), weather).handle("/api/photos", q());
       check("api photos reason", text(r).contains("\"photos\":[]") && text(r).contains("\"reason\":\"missing\""));
+      check("api status missing without a status", api.handle("/api/status", q()).status == 404);
     } finally {
       deleteTree(d);
       cache.delete();
     }
+  }
+
+  static class FakeWifi implements NetStatus.Wifi {
+    String state = NetStatus.WIFI_CONNECTED;
+    public String state() { return state; }
+  }
+
+  static class FakeProbe implements NetStatus.Probe {
+    int calls;
+    boolean online;
+    public boolean online() {
+      calls++;
+      return online;
+    }
+  }
+
+  static void statusChecks() throws Exception {
+    check("error code http", WeatherService.errorCode(new WeatherService.HttpError(503)).equals("http-503"));
+    check("error code timeout", WeatherService.errorCode(new java.net.SocketTimeoutException("Read timed out")).equals("timeout"));
+    check("error code dns", WeatherService.errorCode(new java.net.UnknownHostException("api.open-meteo.com")).equals("dns"));
+    check("error code connect", WeatherService.errorCode(new java.net.ConnectException("refused")).equals("connect"));
+    check("error code no route", WeatherService.errorCode(new java.net.NoRouteToHostException("x")).equals("no-route"));
+    check("error code tls", WeatherService.errorCode(new javax.net.ssl.SSLHandshakeException("cert not yet valid")).equals("tls"));
+    check("error code other io", WeatherService.errorCode(new IOException("weird text")).equals("io"));
+    check("error code runtime", WeatherService.errorCode(new IllegalStateException("bug")).equals("internal"));
+
+    File dir = tempDir();
+    try {
+      FakeFetcher f = new FakeFetcher();
+      FakeClock wall = new FakeClock();
+      FakeClock mono = new FakeClock();
+      wall.now = 1796750000000L;
+      WeatherService weather = new WeatherService(f, new File(dir, "w.cache"), wall);
+      FakeWifi wifi = new FakeWifi();
+      FakeProbe probe = new FakeProbe();
+      NetStatus status = new NetStatus(wifi, probe, weather, mono);
+      LocalApi api = new LocalApi(new PhotoStore(dir), weather).withStatus(status);
+
+      LocalApi.Response r = api.handle("/api/status", q());
+      check("status before any weather probes", r.status == 200 && "application/json".equals(r.mime)
+          && text(r).equals("{\"wifi\":\"connected\",\"internet\":false,\"weather\":{\"okAt\":null,\"error\":null}}")
+          && probe.calls == 1);
+
+      weather.get(31.778, 35.234);
+      r = api.handle("/api/status", q());
+      check("status weather ok: internet without a probe", text(r).equals(
+          "{\"wifi\":\"connected\",\"internet\":true,\"weather\":{\"okAt\":1796750000000,\"error\":null}}")
+          && probe.calls == 1);
+
+      f.error = new java.net.UnknownHostException("api.open-meteo.com: secret detail");
+      wall.now += 31 * MIN;
+      weather.get(31.778, 35.234);
+      probe.online = true;
+      mono.now += NetStatus.PROBE_EVERY_MS;
+      String body = text(api.handle("/api/status", q()));
+      check("status weather failing: probe decides, short error, okAt kept", body.equals(
+          "{\"wifi\":\"connected\",\"internet\":true,\"weather\":{\"okAt\":1796750000000,\"error\":\"dns\"}}")
+          && probe.calls == 2 && !body.contains("secret"));
+
+      probe.online = false;
+      mono.now += 30 * 1000L;
+      check("status probe at most once a minute", text(api.handle("/api/status", q())).contains("\"internet\":true")
+          && probe.calls == 2);
+      mono.now += 30 * 1000L;
+      check("status probe again after a minute", text(api.handle("/api/status", q())).contains("\"internet\":false")
+          && probe.calls == 3);
+
+      wifi.state = NetStatus.WIFI_DISCONNECTED;
+      mono.now += 5 * MIN;
+      check("status disconnected: no probe", text(api.handle("/api/status", q())).startsWith(
+          "{\"wifi\":\"disconnected\",\"internet\":false,") && probe.calls == 3);
+      wifi.state = NetStatus.WIFI_OFF;
+      check("status off", text(api.handle("/api/status", q())).startsWith("{\"wifi\":\"off\",\"internet\":false,"));
+
+      f.error = new WeatherService.HttpError(503);
+      wall.now += 31 * MIN;
+      weather.get(31.778, 35.234);
+      check("status http error code", text(api.handle("/api/status", q())).contains("\"error\":\"http-503\""));
+
+      f.error = null;
+      wall.now += 31 * MIN;
+      weather.get(31.778, 35.234);
+      wifi.state = NetStatus.WIFI_CONNECTED;
+      check("status weather back: error cleared, okAt moves", text(api.handle("/api/status", q())).equals(
+          "{\"wifi\":\"connected\",\"internet\":true,\"weather\":{\"okAt\":" + wall.now + ",\"error\":null}}"));
+
+      WeatherService restarted = new WeatherService(f, new File(dir, "w.cache"), wall);
+      check("status okAt survives a restart", restarted.okAt() == wall.now && !restarted.lastFetchOk()
+          && restarted.lastError() == null);
+    } finally {
+      deleteTree(dir);
+    }
+  }
+
+  static class FakeRadio implements WifiReconnect.Radio {
+    boolean enabled = true;
+    boolean connected;
+    boolean refuse;
+    int[] saved = {3, 7};
+    final List<String> calls = new ArrayList<String>();
+    public boolean enabled() { return enabled; }
+    public boolean connected() { return connected; }
+    public int[] saved() { return saved; }
+    public boolean enable(int id) {
+      calls.add("enable " + id);
+      if (refuse && id == 7) {
+        throw new SecurityException("uid 10050 cannot modify network 7");
+      }
+      return !refuse;
+    }
+    public boolean reconnect() {
+      calls.add("reconnect");
+      return true;
+    }
+  }
+
+  static void reconnectChecks() {
+    FakeRadio radio = new FakeRadio();
+    final List<String> logs = new ArrayList<String>();
+    WifiReconnect.Log log = new WifiReconnect.Log() {
+      public void info(String m) { logs.add("I " + m); }
+      public void warn(String m) { logs.add("W " + m); }
+    };
+    WifiReconnect w = new WifiReconnect(radio, log);
+    long t = 1000;
+    radio.connected = true;
+    check("reconnect connected: nothing", !w.check(t) && radio.calls.isEmpty());
+
+    radio.connected = false;
+    check("reconnect first minute down: wait", !w.check(t += MIN));
+    check("reconnect one minute down: wait", !w.check(t += MIN) && radio.calls.isEmpty());
+    check("reconnect two minutes down: enable all and reconnect", w.check(t += MIN)
+        && radio.calls.toString().equals("[enable 3, enable 7, reconnect]")
+        && logs.toString().equals("[I Wi-Fi disconnected 2+ min; enabled saved networks and reconnected]"));
+    check("reconnect again every minute while down", w.check(t += MIN) && radio.calls.size() == 6 && logs.size() == 2);
+
+    radio.connected = true;
+    w.check(t += MIN);
+    radio.connected = false;
+    check("reconnect back up resets the 2 minutes", !w.check(t += MIN) && !w.check(t += MIN) && w.check(t += MIN));
+
+    radio.calls.clear();
+    radio.enabled = false;
+    check("reconnect Wi-Fi off stays off", !w.check(t += MIN) && !w.check(t += 10 * MIN) && radio.calls.isEmpty());
+
+    radio.enabled = true;
+    radio.refuse = true;
+    logs.clear();
+    w.check(t += MIN);
+    w.check(t += MIN);
+    check("reconnect reports refusals exactly", w.check(t += MIN) && logs.size() == 2
+        && logs.get(1).equals("W enableNetwork failed for network 3: refused; "
+            + "7: java.lang.SecurityException: uid 10050 cannot modify network 7"));
+
+    radio.calls.clear();
+    w.reset();
+    check("reconnect reset waits 2 minutes again", !w.check(t += MIN) && !w.check(t += MIN) && radio.calls.isEmpty());
   }
 }

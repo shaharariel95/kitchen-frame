@@ -33,6 +33,51 @@ final class WeatherService {
     }
   }
 
+  /** A forecast server answer other than 200. */
+  static final class HttpError extends IOException {
+    final int code;
+
+    HttpError(int code) {
+      super("HTTP " + code);
+      this.code = code;
+    }
+  }
+
+  private static final class BadBody extends IOException {
+    BadBody() {
+      super("unexpected forecast body");
+    }
+  }
+
+  /** A short code for the page ("timeout", "dns", "http-503"...), never the exception's own text. */
+  static String errorCode(Exception e) {
+    if (e instanceof HttpError) {
+      return "http-" + ((HttpError) e).code;
+    }
+    if (e instanceof BadBody) {
+      return "bad-body";
+    }
+    if (e instanceof java.net.SocketTimeoutException) {
+      return "timeout";
+    }
+    if (e instanceof java.net.UnknownHostException) {
+      return "dns";
+    }
+    if (e instanceof java.net.NoRouteToHostException) {
+      return "no-route";
+    }
+    if (e instanceof java.net.ConnectException) {
+      return "connect";
+    }
+    if (e instanceof javax.net.ssl.SSLException) {
+      return "tls";
+    }
+    if (e instanceof IOException) {
+      return "io";
+    }
+    return "internal";
+  }
+
   private final Fetcher fetcher;
   private final File cacheFile;
   private final Clock clock;
@@ -44,6 +89,10 @@ final class WeatherService {
   private double cacheLon;
   private long cacheFetchedAt;
   private String cacheForecast;
+  // The last fetch from the network (not the cache): unknown until one is made.
+  private boolean fetched;
+  private boolean lastFetchOk;
+  private String lastError;
 
   WeatherService(Fetcher fetcher, File cacheFile, Clock clock) {
     this(fetcher, cacheFile, clock, false);
@@ -96,10 +145,7 @@ final class WeatherService {
     if (Double.isNaN(lat) || Double.isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
       return new Result(400, "{\"error\":\"bad-location\"}");
     }
-    if (!loaded) {
-      loaded = true;
-      loadCache();
-    }
+    ensureLoaded();
     long now = clock.nowMs();
     boolean sameLocation = haveCache && cacheLat == lat && cacheLon == lon;
     if (sameLocation) {
@@ -108,18 +154,48 @@ final class WeatherService {
     }
     try {
       String body = fetcher.get(rain ? rainUrl(lat, lon) : forecastUrl(lat, lon));
-      if (body == null || !body.trim().startsWith("{")) throw new IOException("unexpected forecast body");
+      if (body == null || !body.trim().startsWith("{")) throw new BadBody();
       cacheLat = lat;
       cacheLon = lon;
       cacheFetchedAt = now;
       cacheForecast = body.trim();
       haveCache = true;
       saveCache();
+      fetched = true;
+      lastFetchOk = true;
+      lastError = null;
       return ok(false);
     } catch (IOException | RuntimeException e) {
+      fetched = true;
+      lastFetchOk = false;
+      lastError = errorCode(e);
       if (sameLocation) return ok(true);
       return new Result(503, "{\"error\":\"unavailable\"}");
     }
+  }
+
+  /** When the forecast was last fetched successfully (also before a restart), or 0. */
+  synchronized long okAt() {
+    ensureLoaded();
+    return haveCache ? cacheFetchedAt : 0;
+  }
+
+  /** Whether the last network fetch worked; false before any fetch. */
+  synchronized boolean lastFetchOk() {
+    return fetched && lastFetchOk;
+  }
+
+  /** The last network fetch's error code, or null. */
+  synchronized String lastError() {
+    return lastError;
+  }
+
+  private void ensureLoaded() {
+    if (loaded) {
+      return;
+    }
+    loaded = true;
+    loadCache();
   }
 
   private Result ok(boolean stale) {

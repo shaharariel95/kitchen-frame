@@ -4,7 +4,7 @@ import java.io.File;
 import java.io.UnsupportedEncodingException;
 import java.util.Map;
 
-/** Routes the kiosk's local /api/* requests (photos, weather). Pure Java, no android.* imports. */
+/** Routes the kiosk's local /api/* requests (photos, weather, status). Pure Java, no android.* imports. */
 final class LocalApi {
   static final class Response {
     final int status;
@@ -46,6 +46,12 @@ final class LocalApi {
 
   private Screen screen = null;
   private WeatherService rain = null;
+  private NetStatus status = null;
+
+  LocalApi withStatus(NetStatus status) {
+    this.status = status;
+    return this;
+  }
 
   LocalApi withRain(WeatherService rain) {
     this.rain = rain;
@@ -74,6 +80,9 @@ final class LocalApi {
     if (path.startsWith(PHOTO_PREFIX)) return photo(path.substring(PHOTO_PREFIX.length()));
     if (path.equals("/api/weather")) return forecast(weather, query);
     if (path.equals("/api/rain") && rain != null) return forecast(rain, query);
+    if (path.equals("/api/status") && status != null) {
+      return json(200, status.json());
+    }
     if (path.equals("/api/screen")) {
       if (query.containsKey("brightness")) {
         int level = parseLevel(query.get("brightness"));
