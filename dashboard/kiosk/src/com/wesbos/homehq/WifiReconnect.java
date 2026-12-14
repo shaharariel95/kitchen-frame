@@ -2,7 +2,8 @@ package com.wesbos.homehq;
 
 /**
  * Rejoins Wi-Fi that stays down. Checked once a minute: when Wi-Fi is on but has not been
- * connected for 2 minutes, every saved network is enabled and Android is asked to reconnect.
+ * connected for 2 minutes, the first saved network is selected and Android is asked to reconnect.
+ * Only enabling it is not enough: Android 6's own auto-join may not run.
  * Wi-Fi that is switched off stays off. Pure Java, no android.* imports.
  */
 final class WifiReconnect {
@@ -19,6 +20,9 @@ final class WifiReconnect {
 
     /** WifiManager.enableNetwork(id, false); false when Android refuses. */
     boolean enable(int id);
+
+    /** WifiManager.enableNetwork(id, true): selects it and disables the others. */
+    boolean select(int id);
 
     boolean reconnect();
   }
@@ -73,14 +77,14 @@ final class WifiReconnect {
     String outcome = attempt();
     attempts++;
     if (attempts == 1) {
-      log.info("Wi-Fi disconnected 2+ min; enabled saved networks and reconnected");
+      log.info("Wi-Fi disconnected 2+ min; selected saved network and reconnected");
       if (!outcome.isEmpty()) {
         log.warn(outcome);
       }
       lastReminder = nowMs;
     } else if (!outcome.equals(lastOutcome)) {
       if (outcome.isEmpty()) {
-        log.info("Reconnect attempt " + attempts + ": enableNetwork and reconnect() now accepted");
+        log.info("Reconnect attempt " + attempts + ": select and reconnect() now accepted");
       } else {
         log.warn("Reconnect attempt " + attempts + ": " + outcome);
       }
@@ -111,14 +115,15 @@ final class WifiReconnect {
     }
   }
 
-  /** Enables every saved network and reconnects; returns the problems, or "" when there were none. */
+  /** Selects the first saved network and reconnects; returns the problems, or "" when there were none. */
   private String attempt() {
-    StringBuilder refused = new StringBuilder();
-    for (int id : radio.saved()) {
-      String problem = enable(id);
-      if (problem != null) {
-        refused.append(refused.length() == 0 ? "" : "; ").append(id).append(": ").append(problem);
-      }
+    int[] saved = radio.saved();
+    String select;
+    if (saved.length == 0) {
+      select = "no saved network";
+    } else {
+      String problem = call(saved[0], true);
+      select = problem == null ? null : "select network " + saved[0] + " failed: " + problem;
     }
     String reconnect;
     try {
@@ -126,17 +131,20 @@ final class WifiReconnect {
     } catch (RuntimeException e) {
       reconnect = "reconnect() failed: " + e;
     }
-    String out = refused.length() == 0 ? "" : "enableNetwork failed for network " + refused;
-    if (reconnect != null) {
-      out = out.isEmpty() ? reconnect : out + "; " + reconnect;
+    if (select == null) {
+      return reconnect == null ? "" : reconnect;
     }
-    return out;
+    return reconnect == null ? select : select + "; " + reconnect;
   }
 
-  /** null when Android accepted, else "refused" or the exception. */
   private String enable(int id) {
+    return call(id, false);
+  }
+
+  /** select or enable; null when Android accepted, else "refused" or the exception. */
+  private String call(int id, boolean select) {
     try {
-      return radio.enable(id) ? null : "refused";
+      return (select ? radio.select(id) : radio.enable(id)) ? null : "refused";
     } catch (RuntimeException e) {
       return e.toString();
     }

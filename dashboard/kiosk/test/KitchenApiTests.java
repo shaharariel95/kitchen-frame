@@ -533,6 +533,13 @@ public class KitchenApiTests {
       }
       return !refuse;
     }
+    public boolean select(int id) {
+      calls.add("select " + id);
+      if (refuse) {
+        throw new SecurityException("uid 10050 cannot modify network " + id);
+      }
+      return true;
+    }
     public boolean reconnect() {
       calls.add("reconnect");
       return true;
@@ -555,25 +562,26 @@ public class KitchenApiTests {
     long downStart = t += MIN;
     check("reconnect first minute down: wait", !w.check(downStart));
     check("reconnect one minute down: wait", !w.check(t += MIN) && radio.calls.isEmpty());
-    check("reconnect two minutes down: enable all and reconnect", w.check(t += MIN)
-        && radio.calls.toString().equals("[enable 3, enable 7, reconnect]")
-        && logs.toString().equals("[I Wi-Fi disconnected 2+ min; enabled saved networks and reconnected]"));
+    check("reconnect two minutes down: select the first saved network and reconnect", w.check(t += MIN)
+        && radio.calls.toString().equals("[select 3, reconnect]")
+        && logs.toString().equals("[I Wi-Fi disconnected 2+ min; selected saved network and reconnected]"));
 
     boolean quiet = true;
     for (int i = 0; i < 29; i++) {
       quiet = quiet && w.check(t += MIN) && logs.size() == 1;
     }
-    check("reconnect every minute while down, without logging the same outcome", quiet && radio.calls.size() == 90);
+    check("reconnect every minute while down, without logging the same outcome", quiet && radio.calls.size() == 60
+        && !radio.calls.contains("enable 3") && !radio.calls.contains("select 7"));
     check("reconnect reminder after 30 min of attempts", w.check(t += MIN) && logs.size() == 2
         && logs.get(1).equals("I Wi-Fi still down after 32 min; 31 reconnect attempts"));
 
     radio.refuse = true;
     check("reconnect a new refusal is logged once", w.check(t += MIN) && w.check(t += MIN) && logs.size() == 3
-        && logs.get(2).equals("W Reconnect attempt 32: enableNetwork failed for network 3: refused; "
-            + "7: java.lang.SecurityException: uid 10050 cannot modify network 7"));
+        && logs.get(2).equals("W Reconnect attempt 32: select network 3 failed: "
+            + "java.lang.SecurityException: uid 10050 cannot modify network 3"));
     radio.refuse = false;
     check("reconnect accepted again is logged once", w.check(t += MIN) && w.check(t += MIN) && logs.size() == 4
-        && logs.get(3).equals("I Reconnect attempt 34: enableNetwork and reconnect() now accepted"));
+        && logs.get(3).equals("I Reconnect attempt 34: select and reconnect() now accepted"));
 
     radio.connected = true;
     check("reconnect one line when Wi-Fi is back", !w.check(t += MIN) && logs.size() == 5
@@ -599,8 +607,17 @@ public class KitchenApiTests {
     w.check(t += MIN);
     w.check(t += MIN);
     check("reconnect reports refusals exactly on the first attempt", w.check(t += MIN) && logs.size() == 2
-        && logs.get(1).equals("W enableNetwork failed for network 3: refused; "
-            + "7: java.lang.SecurityException: uid 10050 cannot modify network 7"));
+        && logs.get(1).equals("W select network 3 failed: java.lang.SecurityException: uid 10050 cannot modify network 3"));
+
+    radio.saved = new int[0];
+    radio.refuse = false;
+    w.reset();
+    logs.clear();
+    w.check(t += MIN);
+    w.check(t += MIN);
+    check("reconnect with no saved network still reconnects and says so", w.check(t += MIN)
+        && logs.get(1).equals("W no saved network"));
+    radio.saved = new int[] {3, 7};
 
     radio.calls.clear();
     w.reset();
@@ -611,7 +628,7 @@ public class KitchenApiTests {
     radio.connected = true;
     radio.refuse = false;
     w.startupCheck();
-    check("startup check: one line per network, no reconnect", radio.calls.toString().equals("[enable 3, enable 7]")
+    check("startup check: only enables, never selects or reconnects", radio.calls.toString().equals("[enable 3, enable 7]")
         && logs.toString().equals("[I Startup check: enableNetwork(3) ok, I Startup check: enableNetwork(7) ok]"));
     logs.clear();
     radio.refuse = true;

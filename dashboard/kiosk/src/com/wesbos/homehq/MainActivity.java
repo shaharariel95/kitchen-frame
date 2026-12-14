@@ -422,6 +422,11 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean select(int id) {
+      return wifiManager().enableNetwork(id, true);
+    }
+
+    @Override
     public boolean reconnect() {
       return wifiManager().reconnect();
     }
